@@ -18,7 +18,8 @@ owner-present machine.
 
 | Evidence | Command | Result |
 |---|---|---|
-| Full suite | `python -m pytest` | **88 passed in 7.41 s** |
+| Full suite | `python -m pytest` | **89 passed in 6.15 s** |
+| Multi-process writes | `tests/test_multiprocess.py` | 3 processes, 30 records, one WAL store, chain + FTS consistent |
 | A→B procedure (scratch) | `python -m uami demo --data-dir <tmp>` | `"passed": true`, 19/19 checks |
 | A→B procedure (real root) | `python -m uami demo --data-dir <data-root>` | `"passed": true`, 19/19 checks, `ONLINE_READY` |
 | MCP stdio | `tests/test_mcp.py` | real subprocess: initialize, list 9 tools, retain, search, expand handle, status |
