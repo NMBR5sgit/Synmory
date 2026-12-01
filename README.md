@@ -12,8 +12,8 @@ does not depend on AgentWiki code, data, configuration, or services.
 
 ## Status
 
-**Phase 1.0 falsification slice — engineering work passes; boot-start
-acceptance pending owner.**
+**Phase 1.0 falsification slice — engineering work passes; boot-start task is
+registered, reboot proof and real client restarts still pending owner.**
 
 Implemented and test-evidenced: one canonical SQLite store (WAL +
 `synchronous=FULL`), UUIDv7 records, append-only revisions, provenance,
@@ -23,14 +23,17 @@ actor-bound opaque handles, cost telemetry, a durable outbox with atomic
 sequence and corruption quarantine, a 12-state availability machine, MCP
 stdio, CLI, and a heartbeat supervisor.
 
-**Not yet proven:** Windows boot-start with no login, real OpenCode/Hermes
-restart, machine-level power loss, backup restore drill, 24 h soak, and the
-adversarial benchmark. See `docs/phase-1.0-report.md`. Phase 1.1 remains
-blocked until the owner-present acceptance runs.
+**Not yet proven:** cold boot with no login (the SYSTEM startup task is
+registered and a manual start is proven), a real restart of OpenCode, Hermes,
+Claude Code, Codex, or Kiro, machine-level power loss, backup restore drill,
+24 h soak, and the adversarial benchmark. See `docs/phase-1.0-report.md`.
+Phase 1.1 remains blocked until the owner-present acceptance runs.
 
 ## Evidence
 
-- `python -m pytest` → **89 passed**
+- `python -m pytest` → **99 passed**
+- `python scripts/acceptance/readiness_gate.py` → `"all_passed": true`
+  (7/7 checks; failed recovery keeps `ready: false` and refuses writes)
 - `python -m uami demo --data-dir <root>` → agent A stores a procedure,
   agent B retrieves and applies it, `"passed": true` (19/19 checks; also run
   against the real `H:\UAMI\data` root)
@@ -56,6 +59,11 @@ py -3.13 -m venv .venv
   --data-dir "H:\UAMI\data" --agent-id "agent:opencode"
 ```
 
+Supported framework labels: `opencode`, `hermes`, `claude`, `codex`, `kiro`,
+`generic`. Each emits the same server descriptor plus a client-specific
+config hint (JSON fragment, TOML block, or management command). See
+`adapters/README.md`.
+
 Application code and persistent data are separate. This machine's data root
 is `H:\UAMI\data`, and every installer must prompt its user for a directory
 instead of assuming one (ADR-0003).
@@ -80,7 +88,7 @@ instead of assuming one (ADR-0003).
 │   ├── adr/                    # architecture decision records
 │   └── phase-0/                # plan, matrix, risks, tests, dispositions
 ├── schemas/                    # published JSON Schema 2020-12
-├── scripts/service/            # startup-task scripts (not registered)
+├── scripts/service/            # startup-task scripts (task registered on this machine)
 ├── src/uami/                   # implementation
 └── tests/                      # executed suites
 ```

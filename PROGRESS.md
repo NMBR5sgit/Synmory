@@ -4,7 +4,7 @@
 > If a run is interrupted, read this file top to bottom and resume at the
 > first unchecked item. Do not trust chat history over this file.
 
-Last updated: 2026-12-01 (night run, checkpoint 4)
+Last updated: 2026-12-01 (multi-client wiring + startup task registered)
 Authorized level: A3 · Phase ceiling: 1.0
 Repo: `H:\Hermes-Workspace\Hermes-Workspace\opencode\projects\UAMI`
 Data root: `H:\UAMI\data`
@@ -37,6 +37,8 @@ Data root: `H:\UAMI\data`
 ### Environment
 - [x] venv (Python 3.13.15)
 - [x] `mcp 2.3.0`, `pytest 9.2.0`, `jsonschema 4.26.0`
+- [x] Editable install: `pip install -e .`; `uami` imports and
+  `uami.exe --version` works with no `PYTHONPATH`
 - [x] Data root write probe passed (H:\UAMI\data)
 
 ### Core (implemented)
@@ -56,7 +58,7 @@ Data root: `H:\UAMI\data`
 - [x] `cli.py` init/serve/host/status/doctor/demo/confirm/bench/outbox/agent-bootstrap/schema
 - [x] `demo.py` agent A → agent B slice (19 checks)
 
-### Tests — 89 passed
+### Tests — 99 passed
 - [x] unit: ids, schema, authority, config
 - [x] integration: retain/get/revise/history, relations ≤1 hop, authz
 - [x] retrieval: exact + lexical, budget, reason, handle authz + expiry
@@ -70,6 +72,12 @@ Data root: `H:\UAMI\data`
 - [x] handles: expired handles purged every 64 issues without failing issuance
 - [x] multi-process: three OS processes commit 30 records to one WAL store,
   chain and FTS consistent
+- [x] adapters: descriptors for opencode, hermes, claude, codex, kiro,
+  generic; client fragments parse in their native format
+- [x] readiness gate: corrupt outbox in a scratch root, then a real MCP stdio
+  client receives `service_not_ready`, `ready: false`, and
+  `SYNC_BLOCKED_LOCAL_CORRUPTION` (7/7 checks; transcript in
+  `docs/evidence/2026-12-01-readiness-gate.json`)
 
 ### Measured baseline (2026-12-01)
 Profile: Windows 11 10.0.26300, Python 3.13.15, SQLite 3.50.4, WAL, 100 iterations.
@@ -86,11 +94,38 @@ Profile: Windows 11 10.0.26300, Python 3.13.15, SQLite 3.50.4, WAL, 100 iteratio
   records 3, events 4. Demo records are additive; the store was not reset.
 
 ### Adapters / service
-- [x] Adapter bootstrap CLI emits OpenCode + generic descriptors
-- [x] Startup-task scripts written (`scripts/service/`), require explicit confirm
+
+- [x] Adapter bootstrap CLI emits client fragments for `opencode`,
+  `hermes`, `claude`, `codex`, `kiro`, and `generic`
+- [x] Startup-task scripts written (`scripts/service/`), require explicit
+  confirmation
 - [x] Supervised heartbeat host (`uami host`, `diagnostics/host.json`)
-- [ ] Startup task registration + reboot verification (owner only)
-- [ ] Real OpenCode/Hermes restart verification (owner only)
+- [x] Startup task **registered** as `UAMI Memory Host`: SYSTEM,
+  ServiceAccount, Highest, AtStartup
+- [x] Manual start of the task produced fresh `diagnostics/host.json`:
+  `ONLINE_READY`, `ready: true`, pid 22684; task state `Running`, last result
+  `267009` (0x41301 = currently running)
+- [ ] Reboot / cold-boot proof of the startup task (owner deferred the reboot)
+
+### Multi-client wiring (2026-12-01)
+
+All client configs were backed up first to
+`H:\UAMI\backups\client-configs\20261201-110833`.
+
+- [x] OpenCode — `C:\Users\User\.config\opencode\opencode.json`; hot-loaded
+  in the running session, 9 UAMI tools live; `memory_status` returned
+  `actor_id: agent:opencode`, `ONLINE_READY`, real root, integrity ok
+- [x] Hermes — `hermes mcp add`; saved 9/9 tools; `hermes mcp list` shows
+  `uami` enabled
+- [x] Claude Code — `claude mcp add -s user`; `claude mcp get uami` reports
+  `Status: Connected`
+- [x] Codex — `~/.codex/config.toml` contains `[mcp_servers.uami]`;
+  `tomllib` parses it and `codex mcp list --json` shows `enabled: true`
+- [x] Kiro — `~/.kiro/settings/mcp.json` contains `mcpServers.uami`;
+  JSON validates with `UAMI_AGENT_ID=agent:kiro`, `disabled: false`
+- [ ] Real **restart** verification for each client (OpenCode hot-load and
+  Claude connection are verified; Hermes/Codex/Kiro config acceptance is not
+  a restart test)
 
 ### Docs
 - [x] ARCHITECTURE.md
@@ -104,20 +139,23 @@ Profile: Windows 11 10.0.26300, Python 3.13.15, SQLite 3.50.4, WAL, 100 iteratio
 
 ## Blocked on owner (do not fake)
 
-- [ ] Cold-boot / machine power-loss test
-- [ ] Startup task registration + reboot verification
-- [ ] Real OpenCode/Hermes/Codex/Claude restart tests
+- [ ] Cold-boot / machine power-loss test (startup task registered; reboot
+  deliberately deferred by owner)
+- [ ] Real client restart tests for OpenCode, Hermes, Claude Code, Codex, Kiro
 - [ ] Phase 0 / Phase 1.0 gate signatures
 - [ ] Phase 1.1 start (blocked by the above)
 
 ## Resume instructions
 
 1. Read this file and `docs/phase-1.0-report.md`.
-2. Run `python -m pytest`; expect 89 passed.
-3. Run `uami demo --data-dir H:\UAMI\data`; expect `"passed": true`.
-4. If the owner is present, run the four acceptance steps in
-   `docs/phase-1.0-report.md` §Gate recommendation.
-5. Do not start Phase 1.1 before those pass.
+2. Run `python -m pytest`; expect 99 passed.
+3. Run `python -m uami demo --data-dir H:\UAMI\data`; expect
+   `"passed": true`.
+4. Run `python scripts/acceptance/readiness_gate.py`; expect
+   `"all_passed": true` on 7 checks.
+5. If the owner is present, run the acceptance steps in
+   `docs/phase-1.0-report.md` §Gate recommendation (reboot + five clients).
+6. Do not start Phase 1.1 before those pass.
 
 ## Log
 
@@ -133,3 +171,20 @@ Profile: Windows 11 10.0.26300, Python 3.13.15, SQLite 3.50.4, WAL, 100 iteratio
   88 tests pass in 7.41 s. Real-root demo passes 19/19; status ready.
 - 2026-12-01: added a three-process concurrent-write test (30 records, one
   WAL store, chain + FTS verified). 89 tests pass in 6.15 s.
+- 2026-12-01: fixed a real blocker — `uami` was never installed in the venv;
+  earlier runs masked it with `PYTHONPATH=src`. `pip install -e .` done and
+  verified with no `PYTHONPATH`.
+- 2026-12-01: adapter bootstrap extended to `opencode`, `hermes`, `claude`,
+  `codex`, `kiro`, `generic`; 10 adapter tests added. 99 tests pass in
+  10.64 s.
+- 2026-12-01: wired OpenCode, Hermes, Claude Code, Codex, and Kiro to the
+  real root; configs backed up first. OpenCode hot-loaded 9 tools and
+  `memory_status` passed; Claude reports Connected; Hermes saved 9/9 tools;
+  Codex config parses with the server enabled; Kiro JSON validates.
+- 2026-12-01: registered the `UAMI Memory Host` startup task as SYSTEM
+  (ServiceAccount, Highest, AtStartup). Manual start wrote fresh
+  `ONLINE_READY` host health (pid 22684). Reboot proof still pending.
+- 2026-12-01: readiness gate executed against a corrupted scratch outbox
+  through a real MCP stdio client: retain refused with `service_not_ready`,
+  status `ready: false`, state `SYNC_BLOCKED_LOCAL_CORRUPTION`, 7/7 checks.
+  Transcript saved in `docs/evidence/2026-12-01-readiness-gate.json`.
