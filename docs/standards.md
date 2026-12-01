@@ -40,7 +40,7 @@ HTTP+SSE session behavior.
 | OpenAPI | 3.2.1 (claimed) | **unverified**; Phase 2 |
 | A2A | v1.0.0 (claimed) | **deferred**; requires documented use case |
 | W3C PROV-O | current TR | **unverified**; export mapping only |
-| Windows service host | Managed service or supervisor | startup task registered as SYSTEM; manual start proven; **cold boot not yet validated** |
+| Windows service host | Managed service or supervisor | SYSTEM AtStartup task validated at cold boot; host `ONLINE_READY` with no login |
 
 ## Re-verification policy
 

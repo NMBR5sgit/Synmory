@@ -52,16 +52,16 @@ backed up before editing to
 
 | Framework | Config location | Configured | Connection/restart evidence |
 |---|---|---|---|
-| OpenCode | `~/.config/opencode/opencode.json` → `mcp.uami` | yes | **live**: hot-loaded 9 tools; `memory_status` returned `agent:opencode`, `ONLINE_READY`, real root |
-| Hermes | `~/AppData/Local/hermes/config.yaml` → `mcp_servers.uami` | yes | `hermes mcp list` shows `uami` enabled, 9/9 tools saved; **restart not run** |
-| Claude Code | `~/.claude.json` (user scope) | yes | `claude mcp get uami` reports `Status: Connected`; **restart not run** |
-| Codex | `~/.codex/config.toml` → `[mcp_servers.uami]` | yes | TOML parses; `codex mcp list --json` shows `enabled: true`; **restart not run** |
-| Kiro | `~/.kiro/settings/mcp.json` → `mcpServers.uami` | yes | JSON validates, `disabled: false`; **restart not run** |
+| OpenCode | `~/.config/opencode/opencode.json` → `mcp.uami` | yes | **post-reboot**: 9 tools live; `memory_status` returned `agent:opencode`, `ONLINE_READY`, new boot id |
+| Hermes | `~/AppData/Local/hermes/config.yaml` → `mcp_servers.uami` | yes | **post-reboot**: `hermes mcp test uami` → Connected (1452 ms), 9 tools |
+| Claude Code | `~/.claude.json` (user scope) | yes | **post-reboot**: `claude mcp get uami` → `Status: Connected` |
+| Codex | `~/.codex/config.toml` → `[mcp_servers.uami]` | yes | TOML parses; `codex mcp list --json` shows `enabled: true`; **interactive session not run** |
+| Kiro | `~/.kiro/settings/mcp.json` → `mcpServers.uami` | yes | JSON validates, `disabled: false`; **interactive session not run** |
 | Generic MCP client | client-specific | descriptor only | **not verified** |
 
-A client restart is not the same as config acceptance. Do not mark an adapter
-complete until the client is restarted on this machine, connects, calls
-`memory_status`, and the result is recorded in `PROGRESS.md`.
+Config acceptance is not the same as an interactive session proof. Do not mark
+Codex or Kiro complete until each agent calls `memory_status` and the result
+is recorded in `PROGRESS.md`.
 
 ## Apply a descriptor
 

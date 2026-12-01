@@ -12,8 +12,9 @@ does not depend on AgentWiki code, data, configuration, or services.
 
 ## Status
 
-**Phase 1.0 falsification slice — engineering work passes; boot-start task is
-registered, reboot proof and real client restarts still pending owner.**
+**Phase 1.0 falsification slice — engineering work passes; cold boot is
+proven; interactive Codex/Kiro session proof and owner gate signatures
+remain.**
 
 Implemented and test-evidenced: one canonical SQLite store (WAL +
 `synchronous=FULL`), UUIDv7 records, append-only revisions, provenance,
@@ -23,15 +24,21 @@ actor-bound opaque handles, cost telemetry, a durable outbox with atomic
 sequence and corruption quarantine, a 12-state availability machine, MCP
 stdio, CLI, and a heartbeat supervisor.
 
-**Not yet proven:** cold boot with no login (the SYSTEM startup task is
-registered and a manual start is proven), a real restart of OpenCode, Hermes,
-Claude Code, Codex, or Kiro, machine-level power loss, backup restore drill,
-24 h soak, and the adversarial benchmark. See `docs/phase-1.0-report.md`.
-Phase 1.1 remains blocked until the owner-present acceptance runs.
+**Proven on 2026-12-01:** cold boot with no interactive login — the SYSTEM
+`UAMI Memory Host` task started at boot and wrote a fresh `ONLINE_READY`
+heartbeat. OpenCode, Hermes, and Claude Code reconnected after the reboot.
+
+**Not yet proven:** an interactive Codex/Kiro session calling
+`memory_status`, machine-level power loss (distinct from a clean reboot),
+backup restore drill, 24 h soak, and the adversarial benchmark. See
+`docs/phase-1.0-report.md`. Phase 1.1 remains blocked until the remaining
+acceptance items and owner signatures pass.
 
 ## Evidence
 
 - `python -m pytest` → **99 passed**
+- `python scripts/acceptance/post_reboot_check.py` → **all 13 checks passed**
+  after a real reboot; SYSTEM host started at boot
 - `python scripts/acceptance/readiness_gate.py` → `"all_passed": true`
   (7/7 checks; failed recovery keeps `ready: false` and refuses writes)
 - `python -m uami demo --data-dir <root>` → agent A stores a procedure,

@@ -7,7 +7,7 @@ some behavior exists, evidence limited · `missing` = not implemented ·
 Evidence refers to the test file that actually ran. All 99 tests passed on
 2026-12-01 (Python 3.13.15, SQLite 3.50.4).
 
-Summary: **19 complete · 10 partial · 13 missing/deferred (later phase)**.
+Summary: **20 complete · 9 partial · 13 missing/deferred (later phase)**.
 
 | ID | Requirement | Location | Status | Evidence | Risk | Phase |
 |---|---|---|---|---|---|---|
@@ -35,8 +35,8 @@ Summary: **19 complete · 10 partial · 13 missing/deferred (later phase)**.
 | CM-22 | Reproducibility metadata | — | missing | not implemented | unreproducible claims | 3 |
 | CM-23 | Entity merge review proposals | — | missing | not implemented | poisoning | 3 |
 | CM-24 | Deletion tombstones + erasure + backup replay | — | missing | not implemented; docs state this plainly | privacy breach | 1.1/3 |
-| CM-25 | Boot-start service + readiness | `service.py`, `scripts/service` | partial | readiness + heartbeat tested; SYSTEM AtStartup task registered and manual start produced `ONLINE_READY`; **reboot not yet run** | boot dependency | 1.0 |
-| CM-26 | Automatic adapter initialization | `cli.py`, `adapters/` | partial | descriptors for 6 labels; OpenCode live (9 tools), Claude connected, Hermes/Codex/Kiro configured; **real restarts not verified** | false auto-start | 1.0 |
+| CM-25 | Boot-start service + readiness | `service.py`, `scripts/service` | complete | SYSTEM AtStartup task ran at cold boot (last run 13:23:17 after boot 13:22:49); SYSTEM-owned host `ONLINE_READY`; readiness gate 7/7 | boot dependency | 1.0 |
+| CM-26 | Automatic adapter initialization | `cli.py`, `adapters/` | partial | descriptors for 6 labels; OpenCode/Hermes/Claude reconnected after reboot; **Codex/Kiro interactive session not yet run** | false auto-start | 1.0 |
 | CM-27 | Durable outbox + mock offline endpoint | `outbox.py` | complete | `test_outbox.py`, `demo.py` | lost writes | 1.0 |
 | CM-28 | Expanded availability machine (12 states) | `service.py` | partial | all states defined; only local transitions exercised | masked failures | 2 |
 | CM-29 | Authenticated remote transport + TLS | — | deferred | no listener by design | exposure | 2 |
@@ -44,7 +44,7 @@ Summary: **19 complete · 10 partial · 13 missing/deferred (later phase)**.
 | CM-31 | Admin/diagnostics | `cli.py`, heartbeat | partial | status/doctor/outbox/host health; no watchdog | silent worker death | 1.1 |
 | CM-32 | Backup/restore + restore drill | — | missing | manual procedure documented only | unverified backups | 1.1 |
 | CM-33 | Test suite | `tests/` | complete | 99 passed in 10.64 s | unproven claims | 1.0 |
-| CM-34 | Phase 1.0 end-to-end slice | `demo.py`, `test_e2e.py` | partial | memory/retrieval/authority/outbox legs pass; readiness gate 7/7; reboot + real adapter restart legs pending owner | unvalidated assumptions | 1.0 |
+| CM-34 | Phase 1.0 end-to-end slice | `demo.py`, `test_e2e.py` | partial | memory/retrieval/authority/outbox legs pass; readiness 7/7; cold boot 13/13; Codex/Kiro interactive restart pending | unvalidated assumptions | 1.0 |
 | CM-35 | Adversarial memory benchmark | — | missing | release gate, later phase | poisoning/leak | 1.1+ |
 | CM-36 | Provisional performance budgets | `bench.py`, `docs/benchmarks.md` | complete | 100-iteration baseline within targets | unmeasured claims | 1.0 |
 | CM-37 | OpenAPI contract | — | deferred | Phase 2 | drift | 2 |

@@ -80,20 +80,21 @@ Run `agent-bootstrap --framework <label>` and either merge its JSON fragment,
 append its TOML block, or run its management command. Back up each client
 config first. Never remove the client's existing servers.
 
-**Verification status on this machine (2026-12-01):** OpenCode hot-loaded the
-server and `memory_status` passed; Claude Code reports `Connected`; Hermes
-saved 9/9 tools; Codex and Kiro configs parse with the server enabled. A real
-restart has not been performed for any client, so treat restart auto-start as
-**unverified, not working**.
+**Verification status on this machine (2026-12-01, after a real reboot):**
+OpenCode `memory_status` passed on a new boot id; Hermes `mcp test uami`
+connected in 1452 ms with 9 tools; Claude Code reports `Connected`. Codex and
+Kiro configs parse with the server enabled, but their interactive sessions
+have not called `memory_status` yet.
 
 ## 5. Boot-start service
 
 `scripts/service/` contains install/uninstall/status scripts for a Windows
 startup task. On this machine the task `UAMI Memory Host` is registered as
-SYSTEM (ServiceAccount, Highest, AtStartup). A manual start produced a fresh
-`ONLINE_READY` heartbeat in `diagnostics/host.json`.
+SYSTEM (ServiceAccount, Highest, AtStartup) and **validated at cold boot**:
+it ran at `13:23:17` after boot `13:22:49`, and the host process was owned by
+`NT AUTHORITY\SYSTEM` with `ONLINE_READY`.
 
-Still unproven: a real reboot. After rebooting, verify:
+Re-verify after any reboot:
 
 ```powershell
 Get-ScheduledTask -TaskName "UAMI Memory Host"
