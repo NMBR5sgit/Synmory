@@ -46,7 +46,7 @@ Environment: Windows 11 `10.0.26300`, Python 3.13.15, SQLite 3.50.4,
 `synchronous=FULL`.
 
 Command: `python -m pytest`
-Result: **89 passed in 6.15 s**.
+Result: **99 passed in 10.64 s**.
 
 | Suite | File | What ran |
 |---|---|---|
@@ -63,13 +63,15 @@ Result: **89 passed in 6.15 s**.
 | MCP | `test_mcp.py` | real stdio subprocess: initialize, tools/list (9), retain, search, handle expansion, status, structured error |
 | E2E | `test_e2e.py` | agent A procedure → agent B retrieval/application, 19 checks |
 | Performance | `test_perf.py` | retain p95 < 50 ms, context p95 < 300 ms (20 iterations) |
+| Adapters | `test_adapter_cli.py` | 6 framework descriptors; OpenCode/Kiro JSON fragments, Codex TOML parses, Claude/Hermes commands |
+| Readiness gate | `scripts/acceptance/readiness_gate.py` | corrupt scratch outbox + real MCP stdio client: retain refused `service_not_ready`, status `ready: false`, `SYNC_BLOCKED_LOCAL_CORRUPTION` (7/7) |
 | Benchmark | `uami bench --iterations 100` | recorded in `docs/benchmarks.md` |
 
 ### Not yet executed (do not count as passing)
 
-- Cold boot and machine-level power loss.
-- Startup task registration and reboot persistence.
-- Real OpenCode/Hermes client restart.
+- Cold boot and machine-level power loss (startup task registered; reboot
+  deferred by owner).
+- Real restart of OpenCode, Hermes, Claude Code, Codex, and Kiro.
 - Backup restore drill.
 - 24 h soak.
 - Adversarial memory corpus.

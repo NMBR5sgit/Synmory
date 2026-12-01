@@ -228,41 +228,145 @@ def cmd_outbox(args: argparse.Namespace) -> int:
     return 0 if result.get("ok", True) else 1
 
 
-def cmd_agent_bootstrap(args: argparse.Namespace) -> int:
-    root = _data_dir(args)
+ADAPTER_FRAMEWORKS = (
+    "opencode",
+    "hermes",
+    "claude",
+    "codex",
+    "kiro",
+    "generic",
+)
+
+CLIENT_CONFIG_PATHS = {
+    "opencode": "~/.config/opencode/opencode.json",
+    "hermes": "~/AppData/Local/hermes/config.yaml",
+    "claude": "~/.claude.json",
+    "codex": "~/.codex/config.toml",
+    "kiro": "~/.kiro/settings/mcp.json",
+    "generic": "client-specific",
+}
+
+
+def adapter_descriptor(
+    framework: str, root: Path, *, agent_id: str, namespaces: str
+) -> dict[str, Any]:
+    """Build one descriptor plus a ready-to-apply client config hint.
+
+    The hint is intentionally data, not an action: it lets an installer or a
+    human apply the fragment for the client actually present, while this
+    module never edits a client's config behind its back.
+    """
     install = Path(__file__).resolve().parents[2]
-    command = [str(Path(sys.executable)), "-m", "uami", "serve", "--data-dir", str(root)]
+    command = [
+        str(Path(sys.executable)),
+        "-m",
+        "uami",
+        "serve",
+        "--data-dir",
+        str(root),
+    ]
+    environment = {
+        "UAMI_DATA_DIR": str(root),
+        "UAMI_AGENT_ID": agent_id,
+        "UAMI_AGENT_FRAMEWORK": framework,
+        "UAMI_NAMESPACES": namespaces,
+    }
     descriptor = {
         "schema": "uami.adapter.v1",
-        "client": args.framework,
+        "client": framework,
         "server": {
             "name": "uami",
             "transport": "stdio",
             "command": command,
             "cwd": str(install),
-            "environment": {
-                "UAMI_DATA_DIR": str(root),
-                "UAMI_AGENT_ID": args.agent_id,
-                "UAMI_AGENT_FRAMEWORK": args.framework,
-                "UAMI_NAMESPACES": args.namespaces,
-            },
+            "environment": environment,
         },
         "verification": {
             "status": "pending",
             "reason": "requires a real client restart on this machine",
         },
     }
-    if args.framework == "opencode":
-        descriptor["opencode"] = {
-            "mcp": {
-                "uami": {
-                    "type": "local",
-                    "command": command,
-                    "enabled": True,
-                    "environment": descriptor["server"]["environment"],
-                }
-            }
+
+    if framework == "opencode":
+        fragment = {
+            "type": "local",
+            "command": command,
+            "enabled": True,
+            "environment": environment,
         }
+        descriptor["opencode"] = {"mcp": {"uami": fragment}}
+        descriptor["client_hint"] = {
+            "config_path": CLIENT_CONFIG_PATHS["opencode"],
+            "merge": {"mcp": {"uami": fragment}},
+        }
+    elif framework == "kiro":
+        fragment = {
+            "command": command[0],
+            "args": command[1:],
+            "env": environment,
+            "disabled": False,
+            "autoApprove": [],
+        }
+        descriptor["client_hint"] = {
+            "config_path": CLIENT_CONFIG_PATHS["kiro"],
+            "merge": {"mcpServers": {"uami": fragment}},
+        }
+    elif framework == "codex":
+        env_toml = ", ".join(f"{key} = '{value}'" for key, value in environment.items())
+        args_toml = ", ".join(f"'{arg}'" for arg in command[1:])
+        descriptor["client_hint"] = {
+            "config_path": CLIENT_CONFIG_PATHS["codex"],
+            "toml": (
+                "[mcp_servers.uami]\n"
+                f"command = '{command[0]}'\n"
+                f"args = [{args_toml}]\n"
+                f"env = {{ {env_toml} }}\n"
+                "startup_timeout_sec = 60\n"
+            ),
+        }
+    elif framework == "claude":
+        env_flags = " ".join(
+            f"-e {key}={value}" for key, value in environment.items()
+        )
+        descriptor["client_hint"] = {
+            "config_path": CLIENT_CONFIG_PATHS["claude"],
+            "command": (
+                f"claude mcp add uami -s user {env_flags} -- "
+                + " ".join(command)
+            ),
+        }
+    elif framework == "hermes":
+        env_flags = " ".join(
+            f"{key}={value}" for key, value in environment.items()
+        )
+        descriptor["client_hint"] = {
+            "config_path": CLIENT_CONFIG_PATHS["hermes"],
+            "command": (
+                f"hermes mcp add uami --command \"{command[0]}\" "
+                f"--connect-timeout 30 --env {env_flags} --args "
+                + " ".join(command[1:])
+            ),
+        }
+    else:
+        descriptor["client_hint"] = {
+            "config_path": CLIENT_CONFIG_PATHS.get(framework, "client-specific"),
+            "stdio": {
+                "command": command[0],
+                "args": command[1:],
+                "env": environment,
+            },
+        }
+    return descriptor
+
+
+def cmd_agent_bootstrap(args: argparse.Namespace) -> int:
+    root = _data_dir(args)
+    descriptor = adapter_descriptor(
+        args.framework,
+        root,
+        agent_id=args.agent_id,
+        namespaces=args.namespaces,
+    )
     _emit(descriptor)
     if args.write:
         target = Path(args.write)
@@ -361,7 +465,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     adapter = with_dir("agent-bootstrap", "emit an MCP adapter descriptor")
     adapter.add_argument(
-        "--framework", choices=["opencode", "hermes", "generic"], default="generic"
+        "--framework", choices=list(ADAPTER_FRAMEWORKS), default="generic"
     )
     adapter.add_argument("--agent-id", default="agent:local")
     adapter.add_argument("--namespaces", default="shared")
