@@ -31,7 +31,7 @@ scope checks, search/get/history/relate with authorization tests.
 |---|---|
 | MCP stdio over the core | done, 9 tools, real client test |
 | Readiness state machine | done for local states |
-| Windows boot-start install/uninstall | scripts built, **not registered** |
+| Windows boot-start install/uninstall | task registered (SYSTEM, AtStartup); **reboot pending** |
 | Diagnostics/admin CLI | status, doctor, outbox, host heartbeat |
 | Contract tests against real MCP clients | MCP Python SDK client done; other clients pending |
 
@@ -51,8 +51,9 @@ scope checks, search/get/history/relate with authorization tests.
 | Item | Status |
 |---|---|
 | Adapter descriptor + identity bootstrap | done |
-| OpenCode adapter | descriptor only, not restart-verified |
-| Hermes adapter | generic descriptor only |
+| OpenCode adapter | configured; live hot-load verified, restart pending |
+| Hermes adapter | configured via `hermes mcp add` (9/9 tools); restart pending |
+| Claude/Codex/Kiro adapters | configured; restart pending |
 | Real restart tests | **blocked on owner** |
 
 ## Phase 1.1 scope (not started)

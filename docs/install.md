@@ -1,8 +1,8 @@
 # Installation
 
 Phase 1.0 installs a per-user service plus MCP stdio servers. It does **not**
-open a network port. The Windows boot-start service is scripted but the
-registration step is deliberately left to an owner-present session.
+open a network port. The Windows boot-start task is registered on this
+machine; its cold-boot proof still requires a reboot.
 
 ## Requirements
 
@@ -64,25 +64,46 @@ Emit a descriptor:
 ```
 
 The descriptor contains the exact command, working directory, and
-environment. For OpenCode, merge the `opencode.mcp.uami` object into the
-client's `opencode.json`.
+environment, plus a client-specific `client_hint`.
 
-**Verification status:** the descriptor is generated, but a real client
-restart has not been performed. Until it is, treat auto-start as
-**unverified**, not working.
+Supported labels: `opencode`, `hermes`, `claude`, `codex`, `kiro`, `generic`.
 
-## 5. Boot-start service (not registered)
+| Client | Where UAMI goes |
+|---|---|
+| OpenCode | `~/.config/opencode/opencode.json` → `mcp.uami` |
+| Hermes | `~/AppData/Local/hermes/config.yaml` → `mcp_servers.uami` (via `hermes mcp add`; answer `Y` to enable tools) |
+| Claude Code | user scope in `~/.claude.json` (via `claude mcp add -s user`) |
+| Codex | `~/.codex/config.toml` → `[mcp_servers.uami]` |
+| Kiro | `~/.kiro/settings/mcp.json` → `mcpServers.uami` |
+
+Run `agent-bootstrap --framework <label>` and either merge its JSON fragment,
+append its TOML block, or run its management command. Back up each client
+config first. Never remove the client's existing servers.
+
+**Verification status on this machine (2026-12-01):** OpenCode hot-loaded the
+server and `memory_status` passed; Claude Code reports `Connected`; Hermes
+saved 9/9 tools; Codex and Kiro configs parse with the server enabled. A real
+restart has not been performed for any client, so treat restart auto-start as
+**unverified, not working**.
+
+## 5. Boot-start service
 
 `scripts/service/` contains install/uninstall/status scripts for a Windows
-service wrapper. They are intentionally not executed by the build agent:
+startup task. On this machine the task `UAMI Memory Host` is registered as
+SYSTEM (ServiceAccount, Highest, AtStartup). A manual start produced a fresh
+`ONLINE_READY` heartbeat in `diagnostics/host.json`.
 
-- registering a machine-wide service and rebooting requires the owner
-  present;
-- the service must be verified to start with no interactive login;
-- MCP readiness must be false until recovery completes.
+Still unproven: a real reboot. After rebooting, verify:
 
-Run them yourself, in an elevated shell, and record the result in
-`PROGRESS.md`.
+```powershell
+Get-ScheduledTask -TaskName "UAMI Memory Host"
+Get-Content "<data-root>\diagnostics\host.json"
+.\.venv\Scripts\python.exe -m uami status --data-dir "<data-root>"
+```
+
+The task must show a boot trigger and a recent run, and `host.json` must say
+`ONLINE_READY`. MCP readiness must be false until recovery completes. Record
+the result in `PROGRESS.md`.
 
 ## Upgrade
 

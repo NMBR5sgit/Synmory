@@ -1,7 +1,7 @@
 # ADR-0002 — Phase 1 storage and runtime stack
 
 - Status: **Accepted for the Phase 1.0 local core.** The Windows
-  boot-start row remains unvalidated until an owner-present test.
+  boot-start row remains unvalidated until an owner-present reboot test.
 - Date: 2026-12-01
 - Phase: 0 decision, validated in Phase 1.0
 - Supersedes: the proposed candidate in this file's history
@@ -27,8 +27,10 @@ fits every medium.
    on startup before readiness.
 5. **Transport:** MCP stdio (`mcp 2.3.0`, `MCPServer`) for local agents.
    Authenticated Streamable HTTP stays deferred to an authorized phase.
-6. **Service host:** a Windows service wrapper is scripted but **not
-   registered**; readiness semantics are implemented in `service.py`.
+6. **Service host:** the Windows startup task is registered as SYSTEM
+   (ServiceAccount, Highest, AtStartup); a manual start produced an
+   `ONLINE_READY` heartbeat. The cold-boot reboot test is still pending.
+   Readiness semantics are implemented in `service.py`.
 7. **Data root:** owner-selected `UAMI_DATA_DIR`, never defaulted
    (ADR-0003).
 
