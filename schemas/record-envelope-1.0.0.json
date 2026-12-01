@@ -1,0 +1,446 @@
+{
+  "$id": "https://schemas.uami.dev/uami/record-envelope/1.0.0.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": true,
+  "properties": {
+    "access_scope": {
+      "enum": [
+        "private",
+        "agent",
+        "namespace",
+        "shared",
+        "restricted",
+        "exported"
+      ],
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "creator": {
+      "additionalProperties": true,
+      "properties": {
+        "actor_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "agent_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "framework": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "instance_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "enum": [
+            "human",
+            "agent",
+            "system"
+          ],
+          "type": "string"
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "actor_id",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "epistemics": {
+      "additionalProperties": true,
+      "properties": {
+        "authority": {
+          "enum": [
+            "user_confirmed",
+            "verified",
+            "established",
+            "agent_observed",
+            "proposed",
+            "hypothesis",
+            "rejected",
+            "superseded"
+          ],
+          "type": "string"
+        },
+        "claim_type": {
+          "enum": [
+            "observation",
+            "experiential",
+            "factual",
+            "procedural",
+            "causal",
+            "predictive",
+            "normative",
+            "evaluative",
+            "hypothetical"
+          ],
+          "type": "string"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        "uncertainty": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "validation_events": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "validation_state": {
+          "enum": [
+            "unvalidated",
+            "in_review",
+            "validated",
+            "refuted",
+            "expired"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "claim_type",
+        "confidence",
+        "authority",
+        "validation_state"
+      ],
+      "type": "object"
+    },
+    "event_time": {
+      "format": "date-time",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "id": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "integrity": {
+      "additionalProperties": true,
+      "properties": {
+        "content_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "event_ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "previous_hash": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "content_hash"
+      ],
+      "type": "object"
+    },
+    "lifecycle": {
+      "enum": [
+        "active",
+        "stale",
+        "disputed",
+        "superseded",
+        "archived",
+        "pending_deletion"
+      ],
+      "type": "string"
+    },
+    "namespace_id": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "observed_at": {
+      "format": "date-time",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "owner_id": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "payload": {
+      "type": "object"
+    },
+    "provenance": {
+      "additionalProperties": true,
+      "properties": {
+        "actor_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "agent_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "evidence_refs": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "instance_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "method": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "operation_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "session_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "actor_id",
+        "operation_id"
+      ],
+      "type": "object"
+    },
+    "record_type": {
+      "enum": [
+        "artifact",
+        "causal_explanation",
+        "decision",
+        "entity",
+        "episodic",
+        "evidence",
+        "feedback",
+        "goal",
+        "hypothesis",
+        "mental_model",
+        "observation",
+        "procedure",
+        "relationship",
+        "review",
+        "semantic",
+        "task_state"
+      ],
+      "type": "string"
+    },
+    "relationships": {
+      "items": {
+        "additionalProperties": true,
+        "properties": {
+          "direction": {
+            "enum": [
+              "out",
+              "in"
+            ],
+            "type": "string"
+          },
+          "rel_type": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "target_id": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "rel_type",
+          "target_id"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "required_features": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "type": "array",
+      "uniqueItems": true
+    },
+    "retention": {
+      "additionalProperties": true,
+      "properties": {
+        "expires_at": {
+          "format": "date-time",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "retention_class": {
+          "enum": [
+            "ephemeral",
+            "standard",
+            "long",
+            "permanent",
+            "legal_hold"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "retention_class"
+      ],
+      "type": "object"
+    },
+    "revision": {
+      "additionalProperties": true,
+      "properties": {
+        "number": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "parent_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "root_id": {
+          "type": "string"
+        },
+        "supersedes_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "number",
+        "root_id"
+      ],
+      "type": "object"
+    },
+    "schema_uri": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "schema_version": {
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$",
+      "type": "string"
+    },
+    "security": {
+      "additionalProperties": true,
+      "properties": {
+        "classification": {
+          "enum": [
+            "public",
+            "internal",
+            "private",
+            "restricted",
+            "secret"
+          ],
+          "type": "string"
+        },
+        "policy_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "classification"
+      ],
+      "type": "object"
+    },
+    "subtype": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "updated_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "valid_from": {
+      "format": "date-time",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "valid_until": {
+      "format": "date-time",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "record_type",
+    "schema_uri",
+    "schema_version",
+    "required_features",
+    "namespace_id",
+    "access_scope",
+    "owner_id",
+    "creator",
+    "created_at",
+    "updated_at",
+    "payload",
+    "provenance",
+    "epistemics",
+    "relationships",
+    "revision",
+    "lifecycle",
+    "integrity",
+    "retention",
+    "security"
+  ],
+  "title": "UAMI record envelope",
+  "type": "object"
+}
