@@ -1,8 +1,8 @@
 # Phase 1.0 Report — Falsification Slice
 
 Date: 2026-12-01 · Spec: v1.5 · Status: **engineering slice passes; cold
-boot with no login proven; interactive Codex/Kiro session proof and owner
-gate signatures remain.**
+boot and Kiro proven; Codex interactive proof blocked by account credits;
+owner gate signatures remain.**
 
 ## Question the slice had to answer
 
@@ -12,8 +12,9 @@ service, automatic adapter initialization, and a durable outbox — without
 remote infrastructure and without hidden state?
 
 Answer: **yes for the memory, retrieval, durability, MCP, outbox, readiness,
-cold boot, and OpenCode/Hermes/Claude reconnection parts; interactive
-Codex/Kiro session proof and machine-level power loss remain open.**
+cold boot, and OpenCode/Hermes/Claude/Kiro reconnection parts; Codex
+interactive proof is blocked by account credits, and machine-level power loss
+remains open.**
 
 ## What was executed
 
@@ -30,7 +31,7 @@ Codex/Kiro session proof and machine-level power loss remain open.**
 | Corrupt outbox tail | `tests/test_outbox.py`, `test_service.py` | quarantined from bad seq; prefix preserved; readiness blocked |
 | Readiness gate (real MCP) | `scripts/acceptance/readiness_gate.py` | 7/7: retain refused `service_not_ready`; `ready: false`; `SYNC_BLOCKED_LOCAL_CORRUPTION` |
 | Cold boot | `scripts/acceptance/post_reboot_check.py` | 13/13 checks; SYSTEM task ran at boot; fresh `ONLINE_READY` host |
-| Post-reboot clients | OpenCode, Hermes, Claude | OpenCode `memory_status` new boot id; Hermes 9 tools in 1452 ms; Claude Connected |
+| Post-reboot clients | OpenCode, Hermes, Claude, Kiro | OpenCode `memory_status` new boot id; Hermes 9 tools in 1452 ms; Claude Connected; Kiro `memory_status` `agent:kiro` |
 | Adapter descriptors | `tests/test_adapter_cli.py` | 6 framework labels; JSON/TOML fragments parse; commands correct |
 | Performance | `python -m uami bench --iterations 100` | retain p95 5.054 ms; context p95 24.976 ms |
 
@@ -95,15 +96,20 @@ These were real failures; none were waived.
 - **Post-reboot clients:** OpenCode `memory_status` returned `agent:opencode`
   on new boot id `01a23328-84c6-7000-a455-7d77e2c26cad`; `hermes mcp test
   uami` connected in 1452 ms with 9 tools; `claude mcp get uami` reports
-  `Connected`. Codex and Kiro configs remain enabled/valid but no interactive
-  session has called `memory_status` yet.
+  `Connected`. Kiro's interactive `memory_status` returned `agent:kiro`,
+  `ONLINE_READY`, boot id `01a2332a-4964-7000-a1ef-54a7a013f5bd`, and its MCP
+  log shows connect at `19:52:19` plus `mcp.callTool.ok` at `20:09:07`.
+  Codex config is enabled, but the owner has no Codex credits, so no
+  interactive session could run.
 - Evidence: `docs/evidence/post-reboot.json`,
-  `docs/evidence/2026-12-01-post-reboot-task.txt`.
+  `docs/evidence/2026-12-01-post-reboot-task.txt`,
+  `docs/evidence/2026-12-01-kiro-mcp.log`.
 
 ## What is not proven
 
-1. **Interactive Codex and Kiro sessions.** Their configs parse and are
-   enabled; neither agent has called `memory_status` from a real session.
+1. **Interactive Codex session.** The config parses and is enabled, but the
+   owner has no Codex credits, so no agent session has called
+   `memory_status`. This is an account limitation, not a UAMI defect.
 2. **Machine-level power loss.** Clean cold boot is proven; physical power
    loss is a distinct failure mode and has not been run.
 3. **Backup restore drill** (Phase 1.1, CM-32).
@@ -118,13 +124,16 @@ No deletion workflow was added. Nothing was copied from AgentWiki.
 
 ## Gate recommendation
 
-Cold boot and readiness are proven. Remaining owner-present acceptance:
+Cold boot, readiness, and OpenCode/Hermes/Claude/Kiro are proven. One client
+leg is blocked by the owner's account:
 
-1. Launch Codex and Kiro and call `memory_status`; confirm each returns its
-   own `agent:codex` / `agent:kiro` identity.
+1. Codex is configured and enabled, but no interactive `memory_status` could
+   run because the owner has no Codex credits. This is not a UAMI defect.
 2. Confirm MCP readiness is false until recovery finishes (already
    demonstrated against a corrupted scratch outbox: 7/7 checks).
-3. Record results here and in `PROGRESS.md`, then sign the Phase 0 /
-   Phase 1.0 gates.
+3. Owner decision required: either wait for Codex credits and run the session
+   check, or explicitly accept Codex as config-verified only with that
+   limitation recorded, then sign the Phase 0 / Phase 1.0 gates.
 
-If those pass, Phase 1.0 can be signed and Phase 1.1 planning may begin.
+No gate is waived automatically. Phase 1.1 stays blocked until the owner
+records that decision.
