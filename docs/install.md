@@ -82,9 +82,10 @@ config first. Never remove the client's existing servers.
 
 **Verification status on this machine (2026-12-01, after a real reboot):**
 OpenCode `memory_status` passed on a new boot id; Hermes `mcp test uami`
-connected in 1452 ms with 9 tools; Claude Code reports `Connected`. Codex and
-Kiro configs parse with the server enabled, but their interactive sessions
-have not called `memory_status` yet.
+connected in 1452 ms with 9 tools; Claude Code reports `Connected`; Kiro's
+interactive `memory_status` returned `agent:kiro`, `ONLINE_READY`. Codex is
+configured and enabled, but its interactive session is blocked by no Codex
+credits on this account.
 
 ## 5. Boot-start service
 

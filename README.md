@@ -12,9 +12,9 @@ does not depend on AgentWiki code, data, configuration, or services.
 
 ## Status
 
-**Phase 1.0 falsification slice — engineering work passes; cold boot is
-proven; interactive Codex/Kiro session proof and owner gate signatures
-remain.**
+**Phase 1.0 falsification slice — engineering work passes; cold boot and
+Kiro are proven; Codex interactive proof is blocked by account credits, and
+owner gate signatures remain.**
 
 Implemented and test-evidenced: one canonical SQLite store (WAL +
 `synchronous=FULL`), UUIDv7 records, append-only revisions, provenance,
@@ -26,13 +26,14 @@ stdio, CLI, and a heartbeat supervisor.
 
 **Proven on 2026-12-01:** cold boot with no interactive login — the SYSTEM
 `UAMI Memory Host` task started at boot and wrote a fresh `ONLINE_READY`
-heartbeat. OpenCode, Hermes, and Claude Code reconnected after the reboot.
+heartbeat. OpenCode, Hermes, Claude Code, and Kiro reconnected after the
+reboot; Kiro also called `memory_status` from a real session.
 
-**Not yet proven:** an interactive Codex/Kiro session calling
-`memory_status`, machine-level power loss (distinct from a clean reboot),
-backup restore drill, 24 h soak, and the adversarial benchmark. See
-`docs/phase-1.0-report.md`. Phase 1.1 remains blocked until the remaining
-acceptance items and owner signatures pass.
+**Not yet proven:** an interactive Codex session calling `memory_status`
+(blocked by no Codex credits on this account), machine-level power loss
+(distinct from a clean reboot), backup restore drill, 24 h soak, and the
+adversarial benchmark. See `docs/phase-1.0-report.md`. Phase 1.1 remains
+blocked until the owner records the remaining acceptance decision.
 
 ## Evidence
 
