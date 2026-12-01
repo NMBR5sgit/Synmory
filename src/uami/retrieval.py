@@ -62,8 +62,14 @@ def score_band(score: float) -> str:
 
 
 class RetrievalEngine:
+    # Expired handles are cleaned up periodically so a long-running process
+    # cannot grow the handle table without bound. The interval is an
+    # implementation detail; correctness never depends on a purge running.
+    PURGE_EVERY = 64
+
     def __init__(self, store: Store) -> None:
         self.store = store
+        self._issues_since_purge = 0
 
     # --- authorization ----------------------------------------------------
 
@@ -274,6 +280,13 @@ class RetrievalEngine:
                 "expires_at": iso_after(HANDLE_TTL_SECONDS),
             }
         )
+        self._issues_since_purge += 1
+        if self._issues_since_purge >= self.PURGE_EVERY:
+            self._issues_since_purge = 0
+            try:
+                self.store.purge_expired_handles()
+            except Exception:  # never fail an issued handle on cleanup
+                pass
         return token
 
     def resolve_handle(self, actor: Actor, token: str) -> dict[str, Any]:

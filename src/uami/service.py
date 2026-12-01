@@ -12,6 +12,8 @@ memory records and never schedule model work.
 
 from __future__ import annotations
 
+import json
+import os
 import time
 from pathlib import Path
 from typing import Any
@@ -192,3 +194,63 @@ def open_service(
     service = MemoryService(core, outbox)
     service.start()
     return service
+
+
+def host_health_path(root: Path) -> Path:
+    return root / "diagnostics" / "host.json"
+
+
+class HeartbeatHost:
+    """Long-lived local supervisor for a boot-start task or service wrapper.
+
+    In Phase 1.0 the MCP transport is stdio, so each client launches a
+    short-lived server process against the shared WAL database. This host
+    performs recovery once, records readiness, and keeps a heartbeat so
+    operations can tell a running installation from an abandoned one. It
+    never serves the MCP protocol itself; that changes only in an authorized
+    remote phase.
+    """
+
+    def __init__(
+        self,
+        service: MemoryService,
+        *,
+        interval_seconds: float = 15.0,
+        stop_file: Path | None = None,
+    ) -> None:
+        if service.core.root is None:
+            raise ValueError("host requires a resolved data directory")
+        self.service = service
+        self.root = service.core.root
+        self.health_path = host_health_path(self.root)
+        self.interval_seconds = max(0.01, float(interval_seconds))
+        self.stop_file = stop_file or (self.root / "diagnostics" / "host.stop")
+        self.beats = 0
+
+    def pulse(self) -> dict[str, Any]:
+        health = self.service.health()
+        payload = {
+            **health,
+            "pid": os.getpid(),
+            "beat": self.beats,
+            "heartbeat_at": now_iso(),
+            "transport": "stdio-per-client",
+            "host_mode": "supervisor",
+        }
+        self.health_path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = self.health_path.with_suffix(".tmp")
+        temporary.write_text(
+            json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8"
+        )
+        os.replace(temporary, self.health_path)
+        self.beats += 1
+        return payload
+
+    def run(self, *, max_beats: int | None = None) -> dict[str, Any]:
+        last = self.pulse()
+        while max_beats is None or self.beats < max_beats:
+            if self.stop_file.exists():
+                break
+            time.sleep(self.interval_seconds)
+            last = self.pulse()
+        return last
