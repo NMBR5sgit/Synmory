@@ -155,6 +155,9 @@ All client configs were backed up first to
    `"all_passed": true` on 7 checks.
 5. If the owner is present, run the acceptance steps in
    `docs/phase-1.0-report.md` §Gate recommendation (reboot + five clients).
+   After the reboot, run
+   `python scripts/acceptance/post_reboot_check.py` first; it writes
+   `docs/evidence/post-reboot.json`.
 6. Do not start Phase 1.1 before those pass.
 
 ## Log

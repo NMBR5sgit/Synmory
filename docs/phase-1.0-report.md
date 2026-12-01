@@ -118,7 +118,9 @@ No deletion workflow was added. Nothing was copied from AgentWiki.
 Do not declare Phase 1.0 complete yet. Run the owner-present acceptance:
 
 1. Reboot; confirm the `UAMI Memory Host` task starts with no login and
-   writes a fresh `ONLINE_READY` `diagnostics/host.json`.
+   writes a fresh `ONLINE_READY` `diagnostics/host.json`. Run
+   `scripts/acceptance/post_reboot_check.py` immediately after reboot; it
+   records `docs/evidence/post-reboot.json`.
 2. Confirm MCP readiness is false until recovery finishes (already
    demonstrated against a corrupted scratch outbox: 7/7 checks).
 3. Restart OpenCode, Hermes, Claude Code, Codex, and Kiro; confirm each
