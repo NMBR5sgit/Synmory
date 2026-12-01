@@ -56,7 +56,7 @@ Data root: `H:\UAMI\data`
 - [x] `cli.py` init/serve/host/status/doctor/demo/confirm/bench/outbox/agent-bootstrap/schema
 - [x] `demo.py` agent A → agent B slice (19 checks)
 
-### Tests — 88 passed
+### Tests — 89 passed
 - [x] unit: ids, schema, authority, config
 - [x] integration: retain/get/revise/history, relations ≤1 hop, authz
 - [x] retrieval: exact + lexical, budget, reason, handle authz + expiry
@@ -68,6 +68,8 @@ Data root: `H:\UAMI\data`
 - [x] perf: retain p95 / context p95 vs provisional budgets
 - [x] authz: write to an ungranted namespace is denied
 - [x] handles: expired handles purged every 64 issues without failing issuance
+- [x] multi-process: three OS processes commit 30 records to one WAL store,
+  chain and FTS consistent
 
 ### Measured baseline (2026-12-01)
 Profile: Windows 11 10.0.26300, Python 3.13.15, SQLite 3.50.4, WAL, 100 iterations.
@@ -111,7 +113,7 @@ Profile: Windows 11 10.0.26300, Python 3.13.15, SQLite 3.50.4, WAL, 100 iteratio
 ## Resume instructions
 
 1. Read this file and `docs/phase-1.0-report.md`.
-2. Run `python -m pytest`; expect 88 passed.
+2. Run `python -m pytest`; expect 89 passed.
 3. Run `uami demo --data-dir H:\UAMI\data`; expect `"passed": true`.
 4. If the owner is present, run the four acceptance steps in
    `docs/phase-1.0-report.md` §Gate recommendation.
@@ -129,3 +131,5 @@ Profile: Windows 11 10.0.26300, Python 3.13.15, SQLite 3.50.4, WAL, 100 iteratio
 - 2026-12-01: namespace write authorization tightened, periodic expired
   handle purge added, standards wording corrected to what was verified.
   88 tests pass in 7.41 s. Real-root demo passes 19/19; status ready.
+- 2026-12-01: added a three-process concurrent-write test (30 records, one
+  WAL store, chain + FTS verified). 89 tests pass in 6.15 s.
