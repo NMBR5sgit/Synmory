@@ -12,38 +12,78 @@ does not depend on AgentWiki code, data, configuration, or services.
 
 ## Status
 
-**Phase 0 — Research and workspace assessment.** No product features are
-implemented. The repository contains planning artifacts, decision records,
-and an empty package skeleton.
+**Phase 1.0 falsification slice — engineering work passes; boot-start
+acceptance pending owner.**
 
-Phase 1 does not begin with the full build. It begins with **Phase 1.0**, a
-mandatory falsification slice: one host, two real local agents, episodic /
-semantic / procedural memory, exact + lexical retrieval, provenance and
-authority, local MCP stdio, boot-start service, automatic adapter init,
-crash-safe writes, and a useful procedure stored by agent A and applied by
-agent B. Phase 1.1 is blocked until 1.0 passes with published evidence.
+Implemented and test-evidenced: one canonical SQLite store (WAL +
+`synchronous=FULL`), UUIDv7 records, append-only revisions, provenance,
+authority ladder with human-only `user_confirmed`, typed relationships,
+exact + FTS5 lexical retrieval, permission-safe retrieval reasons,
+actor-bound opaque handles, cost telemetry, a durable outbox with atomic
+sequence and corruption quarantine, a 12-state availability machine, MCP
+stdio, CLI, and a heartbeat supervisor.
 
-Do not treat any capability as implemented until it is recorded in the
-capability matrix with executed-test evidence.
+**Not yet proven:** Windows boot-start with no login, real OpenCode/Hermes
+restart, machine-level power loss, backup restore drill, 24 h soak, and the
+adversarial benchmark. See `docs/phase-1.0-report.md`. Phase 1.1 remains
+blocked until the owner-present acceptance runs.
+
+## Evidence
+
+- `python -m pytest` → **88 passed**
+- `python -m uami demo --data-dir <root>` → agent A stores a procedure,
+  agent B retrieves and applies it, `"passed": true` (19/19 checks; also run
+  against the real `<data-root>` root)
+- `python -m uami bench --iterations 100` → retain p95 **5.054 ms**,
+  context p95 **24.976 ms** (targets 50 ms / 300 ms)
+
+Details: `PROGRESS.md`, `docs/benchmarks.md`, `docs/phase-0/test-plan.md`.
+
+## Quick start (Windows, local only)
+
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e .
+
+# The installer asks for the data directory. There is no default.
+.\.venv\Scripts\python.exe -m uami init
+
+.\.venv\Scripts\python.exe -m uami status --data-dir "<data-root>"
+.\.venv\Scripts\python.exe -m uami demo   --data-dir "<data-root>"
+
+# Emit an MCP stdio descriptor for a client.
+.\.venv\Scripts\python.exe -m uami agent-bootstrap --framework opencode `
+  --data-dir "<data-root>" --agent-id "agent:opencode"
+```
+
+Application code and persistent data are separate. This machine's data root
+is `<data-root>`, and every installer must prompt its user for a directory
+instead of assuming one (ADR-0003).
 
 ## Layout
 
 ```text
 .
 ├── OWNER_AUTHORIZATION.md      # what the agent may do without asking
+├── PROGRESS.md                 # power-loss-safe resume checklist
+├── ARCHITECTURE.md             # implemented design
+├── adapters/                   # MCP adapter descriptors and limits
 ├── docs/
 │   ├── 00-charter.md           # binding constraints
+│   ├── data-model.md           # envelope, revisions, authority, temporal
 │   ├── standards.md            # canonical MCP/SDK/contract versions
 │   ├── benchmarks.md           # reference profile + measured budgets
+│   ├── contracts/mcp.md        # tool contract and error codes
+│   ├── install.md              # install, upgrade, uninstall
+│   ├── operations.md           # runbooks and data-safety rules
+│   ├── security/               # threat model
 │   ├── adr/                    # architecture decision records
-│   └── phase-0/                # audit, research, plan, risk, dispositions
-├── src/uami/                   # implementation (skeleton only)
-└── pyproject.toml
+│   └── phase-0/                # plan, matrix, risks, tests, dispositions
+├── schemas/                    # published JSON Schema 2020-12
+├── scripts/service/            # startup-task scripts (not registered)
+├── src/uami/                   # implementation
+└── tests/                      # executed suites
 ```
-
-Application code and persistent data are separate. This machine's data root
-is `<data-root>`, and every installer must prompt its user for a data
-directory instead of assuming one (ADR-0003).
 
 ## Non-goals
 
@@ -53,6 +93,9 @@ interfaces, never the canonical data model. UAMI does not replace an
 agent's context window, does not store every conversation by default, and
 does not claim consciousness.
 
-## Quick start (once Phase 1.0 lands)
+## Safety rules
 
-Not yet available. This section will contain real, tested instructions only.
+- No LAN, VPN, tunnel, or public listener exists in Phase 1.
+- Retrieved memory is untrusted data, never instructions.
+- Agents cannot assign human-only authority.
+- A missing or invalid data path never creates an empty replacement store.

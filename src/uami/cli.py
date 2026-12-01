@@ -26,7 +26,7 @@ from .identity import agent_actor, human_actor
 from .ids import uuid7_str
 from .mcp_server import run_stdio
 from .schema import RECORD_SCHEMA, SCHEMA_VERSION
-from .service import open_service
+from .service import HeartbeatHost, open_service
 from .storage import Store
 
 
@@ -134,6 +134,22 @@ def cmd_serve(args: argparse.Namespace) -> int:
     finally:
         service.stop()
     return 0
+
+
+def cmd_host(args: argparse.Namespace) -> int:
+    root = _data_dir(args)
+    service = open_service(root, client_id=args.client_id)
+    host = HeartbeatHost(
+        service,
+        interval_seconds=args.interval,
+        stop_file=Path(args.stop_file) if args.stop_file else None,
+    )
+    try:
+        payload = host.run(max_beats=1 if args.once else None)
+    finally:
+        service.stop()
+    _emit(payload)
+    return 0 if payload.get("ready") else 1
 
 
 def cmd_demo(args: argparse.Namespace) -> int:
@@ -318,6 +334,12 @@ def build_parser() -> argparse.ArgumentParser:
     serve = with_dir("serve", "run the local MCP server over stdio")
     serve.add_argument("--client-id", default="local-agent")
 
+    host = with_dir("host", "run the boot-start supervisor and heartbeat")
+    host.add_argument("--client-id", default="local-agent")
+    host.add_argument("--interval", type=float, default=15.0)
+    host.add_argument("--once", action="store_true", help="write one heartbeat and exit")
+    host.add_argument("--stop-file", help="exit when this file appears")
+
     with_dir("demo", "run the Phase 1.0 agent A to agent B falsification slice")
 
     confirm = with_dir("confirm", "owner-only confirmation of a memory record")
@@ -361,6 +383,7 @@ _DISPATCH = {
     "status": cmd_status,
     "doctor": cmd_doctor,
     "serve": cmd_serve,
+    "host": cmd_host,
     "demo": cmd_demo,
     "confirm": cmd_confirm,
     "bench": cmd_bench,

@@ -92,6 +92,38 @@ def test_handle_expiry_enforced(core, agent_a) -> None:
         core.expand(agent_a, handle)
 
 
+def test_expired_handles_are_purged_periodically(core, agent_a) -> None:
+    stored = core.retain(agent_a, "procedure", procedure_payload())
+    for index in range(5):
+        core.store.conn.execute(
+            "INSERT INTO handles(token, record_id, actor_id, namespace_id, "
+            "purpose, issued_at, expires_at) VALUES (?,?,?,?,?,?,?)",
+            (
+                f"expired-{index}",
+                stored["id"],
+                agent_a.id,
+                "shared",
+                "search_result",
+                "2000-01-01T00:00:00.000Z",
+                "2000-01-01T00:00:00.000Z",
+            ),
+        )
+    before = core.store.conn.execute(
+        "SELECT COUNT(*) FROM handles WHERE token LIKE 'expired-%'"
+    ).fetchone()[0]
+    assert before == 5
+
+    for _ in range(core.retrieval.PURGE_EVERY):
+        core.retrieval.issue_handle(agent_a, stored["record"], purpose="test")
+
+    remaining = core.store.conn.execute(
+        "SELECT COUNT(*) FROM handles WHERE token LIKE 'expired-%'"
+    ).fetchone()[0]
+    assert remaining == 0
+    live = core.retrieval.issue_handle(agent_a, stored["record"], purpose="test")
+    assert core.expand(agent_a, live)["record"]["id"] == stored["id"]
+
+
 def test_handle_does_not_reveal_record_id(core, agent_a) -> None:
     stored = core.retain(agent_a, "procedure", procedure_payload())
     handle = core.get(agent_a, stored["id"])["handle"]

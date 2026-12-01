@@ -1,0 +1,63 @@
+<#
+.SYNOPSIS
+    Register the UAMI memory host as a startup task (documented equivalent
+    supervisor for Phase 1.0).
+
+.DESCRIPTION
+    Phase 1.0 does not ship a native Windows service wrapper. This task
+    starts `uami host` at boot under the SYSTEM account, with restart on
+    failure, so recovery and a heartbeat exist without an interactive login.
+    It does NOT serve MCP: each MCP client launches its own stdio server
+    process against the same WAL database.
+
+    This script changes machine state. It refuses to run unless the operator
+    passes -ConfirmMachineChange. It must be run in an elevated shell, by
+    the owner, while present at the machine.
+
+.PARAMETER DataDir
+    The owner-selected persistent data directory.
+
+.PARAMETER Repo
+    The UAMI installation directory (defaults to two levels above this file).
+#>
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory = $true)][string]$DataDir,
+    [string]$Repo = (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)),
+    [switch]$ConfirmMachineChange
+)
+
+$ErrorActionPreference = "Stop"
+
+if (-not $ConfirmMachineChange) {
+    throw "Refusing to change machine state. Re-run with -ConfirmMachineChange after reviewing this script."
+}
+if (-not (Test-Path (Join-Path $Repo "src\uami\__main__.py"))) {
+    throw "Repo path does not look like a UAMI checkout: $Repo"
+}
+$python = Join-Path $Repo ".venv\Scripts\python.exe"
+if (-not (Test-Path $python)) {
+    throw "Python venv not found at $python; create it first (docs/install.md)."
+}
+if (-not (Test-Path $DataDir)) {
+    throw "Data directory does not exist: $DataDir. Run 'uami init' first."
+}
+
+$taskName = "UAMI Memory Host"
+$argument = "-m uami host --data-dir `"$DataDir`""
+
+$action = New-ScheduledTaskAction -Execute $python -Argument $argument -WorkingDirectory $Repo
+$trigger = New-ScheduledTaskTrigger -AtStartup
+$principal = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest
+$settings = New-ScheduledTaskSettingsSet `
+    -AllowStartIfOnBatteries `
+    -DontStopIfGoingOnBatteries `
+    -RestartCount 3 `
+    -RestartInterval (New-TimeSpan -Minutes 1) `
+    -ExecutionTimeLimit ([TimeSpan]::Zero)
+
+Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger `
+    -Principal $principal -Settings $settings -Force | Out-Null
+
+Write-Host "Registered startup task '$taskName' for $DataDir"
+Write-Host "Verification is still required: reboot, then run 'uami status' and check diagnostics/host.json."
