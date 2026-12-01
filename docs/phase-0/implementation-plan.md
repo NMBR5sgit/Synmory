@@ -53,8 +53,8 @@ scope checks, search/get/history/relate with authorization tests.
 | Adapter descriptor + identity bootstrap | done |
 | OpenCode adapter | configured; post-reboot `memory_status` verified |
 | Hermes adapter | configured; post-reboot `mcp test` connected, 9 tools |
-| Claude/Codex/Kiro adapters | Claude connected post-reboot; Codex/Kiro interactive session pending |
-| Real restart tests | OpenCode/Hermes/Claude done; Codex/Kiro pending |
+| Claude/Codex/Kiro adapters | Claude and Kiro verified post-reboot; Codex interactive session blocked by no credits |
+| Real restart tests | OpenCode/Hermes/Claude/Kiro done; Codex pending account credits |
 
 ## Phase 1.1 scope (not started)
 

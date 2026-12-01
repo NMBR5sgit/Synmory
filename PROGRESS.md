@@ -128,9 +128,15 @@ All client configs were backed up first to
 - [x] Codex — `~/.codex/config.toml` contains `[mcp_servers.uami]`;
   `tomllib` parses it and `codex mcp list --json` shows `enabled: true`
 - [x] Kiro — `~/.kiro/settings/mcp.json` contains `mcpServers.uami`;
-  JSON validates with `UAMI_AGENT_ID=agent:kiro`, `disabled: false`
-- [ ] Interactive session call for Codex and Kiro (`memory_status` from a
-  real Codex/Kiro agent session). Config acceptance is not session proof.
+  JSON validates with `UAMI_AGENT_ID=agent:kiro`, `disabled: false`.
+  **Interactive `memory_status` verified** from a real Kiro session:
+  `agent:kiro`, `ONLINE_READY`, boot id `01a2332a-4964-7000-a1ef-54a7a013f5bd`,
+  started `19:52:19Z`, 3 records, 4 events, integrity ok. Kiro's own MCP log
+  corroborates connect at `19:52:19` and `mcp.callTool.ok` at `20:09:07`
+  (`docs/evidence/2026-12-01-kiro-mcp.log`).
+- [ ] Codex interactive session — config is enabled, but the owner has no
+  Codex credits right now, so `memory_status` could not be called from a
+  real Codex session. This is an account limitation, not a UAMI failure.
 
 ### Docs
 - [x] ARCHITECTURE.md
@@ -144,7 +150,8 @@ All client configs were backed up first to
 
 ## Remaining owner actions (do not fake)
 
-- [ ] Interactive Codex and Kiro session calls (`memory_status`)
+- [ ] Interactive Codex session call (`memory_status`); blocked by no Codex
+  credits at 2026-12-01. Kiro is verified.
 - [ ] Machine-level power loss (distinct from a clean cold boot; not run)
 - [ ] Phase 0 / Phase 1.0 gate signatures
 - [ ] Phase 1.1 start (blocked by the above)
@@ -157,9 +164,10 @@ All client configs were backed up first to
    `"passed": true`.
 4. Run `python scripts/acceptance/readiness_gate.py`; expect
    `"all_passed": true` on 7 checks.
-5. If the owner is present, run the acceptance steps in
-   `docs/phase-1.0-report.md` §Gate recommendation (reboot + five clients).
-   After the reboot, run
+5. If the owner is present, run the remaining acceptance steps in
+   `docs/phase-1.0-report.md` §Gate recommendation (Codex session + gate
+   signatures).
+   After a reboot, run
    `python scripts/acceptance/post_reboot_check.py` first; it writes
    `docs/evidence/post-reboot.json`.
 6. Do not start Phase 1.1 before those pass.
@@ -204,3 +212,8 @@ All client configs were backed up first to
   `agent:opencode` on a new boot id; Hermes `mcp test uami` connected in
   1452 ms with 9 tools; Claude reports Connected; Codex and Kiro configs
   remain enabled/valid. Codex/Kiro interactive session calls still pending.
+- 2026-12-01: Kiro interactive session verified. Kiro reported
+  `agent:kiro`, `ONLINE_READY`, boot id `01a2332a-...`, 3 records, 4 events,
+  integrity ok. Kiro's MCP log shows connect at 19:52:19 and a tool call at
+  20:09:07 (`docs/evidence/2026-12-01-kiro-mcp.log`). Codex remains
+  config-only because the owner has no Codex credits.

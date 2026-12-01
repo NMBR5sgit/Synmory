@@ -1,0 +1,5 @@
+{"timestamp":"2026-12-01T19:52:19.083Z","level":"info","message":"Connected with transport","transportType":"stdio","era":"modern","protocolVersion":"2026-07-28","versionNegotiation":"auto","eraProbeBudgetMs":30000,"connectDurationMs":1388,"serverName":"uami"}
+{"timestamp":"2026-12-01T19:52:19.083Z","level":"info","message":"mcp.connect.ok","serverName":"uami"}
+{"timestamp":"2026-12-01T19:52:19.086Z","level":"info","message":"mcp.listTools.ok","serverName":"uami"}
+{"timestamp":"2026-12-01T19:52:19.089Z","level":"info","message":"Connected","instanceId":"mcp-inst-1","serverName":"uami"}
+{"timestamp":"2026-12-01T20:09:07.466Z","level":"info","message":"mcp.callTool.ok","requestId":"790837af-6c5e-43c7-b3d9-d08f0447784f","conversationId":"sess_9f8fb97f-ae7c-4fe6-925f-841fe85a2731","rootConversationId":"sess_9f8fb97f-ae7c-4fe6-925f-841fe85a2731","turnId":"24d42801-0791-4047-8488-3e03a5f4f22b","rootTurnId":"24d42801-0791-4047-8488-3e03a5f4f22b","serverName":"uami"}

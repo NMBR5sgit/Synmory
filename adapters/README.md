@@ -55,8 +55,8 @@ backed up before editing to
 | OpenCode | `~/.config/opencode/opencode.json` → `mcp.uami` | yes | **post-reboot**: 9 tools live; `memory_status` returned `agent:opencode`, `ONLINE_READY`, new boot id |
 | Hermes | `~/AppData/Local/hermes/config.yaml` → `mcp_servers.uami` | yes | **post-reboot**: `hermes mcp test uami` → Connected (1452 ms), 9 tools |
 | Claude Code | `~/.claude.json` (user scope) | yes | **post-reboot**: `claude mcp get uami` → `Status: Connected` |
-| Codex | `~/.codex/config.toml` → `[mcp_servers.uami]` | yes | TOML parses; `codex mcp list --json` shows `enabled: true`; **interactive session not run** |
-| Kiro | `~/.kiro/settings/mcp.json` → `mcpServers.uami` | yes | JSON validates, `disabled: false`; **interactive session not run** |
+| Codex | `~/.codex/config.toml` → `[mcp_servers.uami]` | yes | TOML parses; `codex mcp list --json` shows `enabled: true`; **interactive session blocked: no Codex credits** |
+| Kiro | `~/.kiro/settings/mcp.json` → `mcpServers.uami` | yes | **post-reboot interactive**: `memory_status` returned `agent:kiro`, `ONLINE_READY`; MCP log shows connect + tool call |
 | Generic MCP client | client-specific | descriptor only | **not verified** |
 
 Config acceptance is not the same as an interactive session proof. Do not mark

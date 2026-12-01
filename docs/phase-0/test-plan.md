@@ -65,13 +65,13 @@ Result: **99 passed in 10.64 s**.
 | Performance | `test_perf.py` | retain p95 < 50 ms, context p95 < 300 ms (20 iterations) |
 | Adapters | `test_adapter_cli.py` | 6 framework descriptors; OpenCode/Kiro JSON fragments, Codex TOML parses, Claude/Hermes commands |
 | Readiness gate | `scripts/acceptance/readiness_gate.py` | corrupt scratch outbox + real MCP stdio client: retain refused `service_not_ready`, status `ready: false`, `SYNC_BLOCKED_LOCAL_CORRUPTION` (7/7) |
-| Cold boot | `scripts/acceptance/post_reboot_check.py` | 13/13 after a real reboot; SYSTEM task ran at boot; fresh `ONLINE_READY` host; OpenCode/Hermes/Claude reconnected |
+| Cold boot | `scripts/acceptance/post_reboot_check.py` | 13/13 after a real reboot; SYSTEM task ran at boot; fresh `ONLINE_READY` host; OpenCode/Hermes/Claude/Kiro reconnected |
 | Benchmark | `uami bench --iterations 100` | recorded in `docs/benchmarks.md` |
 
 ### Not yet executed (do not count as passing)
 
 - Machine-level power loss (clean cold boot is proven).
-- Interactive Codex and Kiro session call (`memory_status`).
+- Interactive Codex session call (`memory_status`); blocked by no Codex credits.
 - Backup restore drill.
 - 24 h soak.
 - Adversarial memory corpus.
