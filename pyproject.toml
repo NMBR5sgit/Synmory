@@ -4,19 +4,23 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "uami"
-version = "0.0.0"
+version = "0.1.0.dev0"
 description = "Unified Agent Memory Infrastructure"
 readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "Proprietary" }
-dependencies = []
+dependencies = [
+    "mcp==2.3.0",
+    "jsonschema>=4.22,<5",
+]
 
 [project.optional-dependencies]
 dev = [
     "pytest>=8",
 ]
 
-# CLI entry point is added in Phase 1 when the CLI actually exists.
+[project.scripts]
+uami = "uami.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -24,3 +28,6 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+markers = [
+    "slow: longer durability or performance checks",
+]

@@ -1,8 +1,7 @@
 # UAMI Project Charter
 
-Binding constraints for this repository. Derived from
-`UAMI_Master_Technical_Specification.md` v1.4 and
-`UAMI_Master_Implementation_Prompt.md` v1.4.
+Binding constraints for this repository. Derived from the UAMI Master
+Technical Specification **v1.5** and Master Implementation Prompt **v1.5**.
 
 ## Identity
 
@@ -29,7 +28,8 @@ replacement of any other project.
    `user_confirmed`.
 7. **Retrieved memory is untrusted data.** Never privileged instruction.
 8. **Local-first Phase 1.** No LAN, VPN, tunnel, or public exposure before
-   the authorized remote phase.
+   the authorized remote phase. Third-party tunneling is deferred to
+   Phase 7; A2A requires a documented use case in a later phase.
 9. **No silent fallback.** Never create or switch to an empty store; fail
    visibly and preserve data.
 10. **No mandatory heavyweight dependency.** No required GPU, embedding
@@ -37,7 +37,28 @@ replacement of any other project.
 11. **Boot-start and agent-start are mandatory** for the host service,
     MCP server, and every supported adapter.
 12. **Honest reporting.** A capability is complete only with executed-test
-    evidence.
+    evidence. Independent reviews are dispositioned, never obeyed blindly.
+
+## Data-model invariants (v1.5)
+
+- Record and operation IDs use **UUIDv7** (RFC 9562); each client carries a
+  durable monotonic sequence for causal ordering. UUIDv7 timestamps are not
+  a substitute for causal order, and clock rollback must not reuse a
+  sequence.
+- Published schemas follow semver. Minor versions are additive; consumers
+  preserve unknown optional fields and unknown relationship types;
+  records declare non-optional capabilities in `required_features`;
+  unsupported required features and unknown major versions fail safely.
+- **Committed derived records are immutable.** Corrections create new
+  revisions with explicit lineage. The derivation dependency graph is
+  acyclic, retains a path to canonical evidence, and propagates stale
+  invalidation transitively. Each derived record records reproducibility
+  (`exact`, `best_effort`, `lost`).
+- Entity merges crossing agent, namespace, scope, or authority boundaries
+  require an auditable `merge_proposal` review; they are never automatic.
+- Deletion reconciles tombstones, cryptographic erasure where available,
+  derived-record invalidation, and deletion replay against restored
+  backups. Never claim complete erasure while recoverable copies remain.
 
 ## Data boundary
 
@@ -55,3 +76,5 @@ replacement of any other project.
 - Small reviewable increments; tests with each feature.
 - Every design change gets an ADR with alternatives and compatibility
   impact.
+- Provisional performance budgets are measured, reported, or relaxed by ADR
+  — never silently dropped.
