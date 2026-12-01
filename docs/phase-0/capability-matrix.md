@@ -4,7 +4,7 @@ Status legend: `complete` = implemented and test-evidenced · `partial` =
 some behavior exists, evidence limited · `missing` = not implemented ·
 `deferred` = explicitly out of the authorized phase.
 
-Evidence refers to the test file that actually ran. All 88 tests passed on
+Evidence refers to the test file that actually ran. All 89 tests passed on
 2026-12-01 (Python 3.13.15, SQLite 3.50.4).
 
 Summary: **19 complete · 10 partial · 13 missing/deferred (later phase)**.
@@ -20,7 +20,7 @@ Summary: **19 complete · 10 partial · 13 missing/deferred (later phase)**.
 | CM-07 | Authority ladder enforcement | `authority.py` | complete | `test_authority.py`, `test_core.py` | escalation | 1.0 |
 | CM-08 | Typed relationships + ≤1-hop authorized traversal | `core.py`, `storage.py` | complete | `test_core.py` | leakage via edges | 1.0 |
 | CM-09 | Temporal semantics | envelope fields | partial | fields stored and returned; no bitemporal query helpers | bitemporal errors | 1.0/3 |
-| CM-10 | Canonical store (SQLite WAL + FULL) | `storage.py` | complete | `test_core.py`, `test_crash.py`, ADR-0002 | corruption | 1.0 |
+| CM-10 | Canonical store (SQLite WAL + FULL) | `storage.py` | complete | `test_core.py`, `test_crash.py`, `test_multiprocess.py`, ADR-0002 | corruption | 1.0 |
 | CM-11 | Local MCP stdio server | `mcp_server.py` | complete | `test_mcp.py` (real subprocess) | protocol drift | 1.0 |
 | CM-12 | MCP tool contract (13 logical tools) | `docs/contracts/mcp.md` | partial | 9 tools implemented and tested; 4 documented as absent | tool sprawl | 1.0+ |
 | CM-13 | Exact + lexical retrieval | `retrieval.py` | complete | `test_retrieval.py`, bench | poor recall | 1.0 |
@@ -43,7 +43,7 @@ Summary: **19 complete · 10 partial · 13 missing/deferred (later phase)**.
 | CM-30 | Incremental sync + conflict handling | — | deferred | outbox only | divergence | 2 |
 | CM-31 | Admin/diagnostics | `cli.py`, heartbeat | partial | status/doctor/outbox/host health; no watchdog | silent worker death | 1.1 |
 | CM-32 | Backup/restore + restore drill | — | missing | manual procedure documented only | unverified backups | 1.1 |
-| CM-33 | Test suite | `tests/` | complete | 88 passed in 7.41 s | unproven claims | 1.0 |
+| CM-33 | Test suite | `tests/` | complete | 89 passed in 6.15 s | unproven claims | 1.0 |
 | CM-34 | Phase 1.0 end-to-end slice | `demo.py`, `test_e2e.py` | partial | memory/retrieval/authority/outbox legs pass; boot-start + real adapter legs pending owner | unvalidated assumptions | 1.0 |
 | CM-35 | Adversarial memory benchmark | — | missing | release gate, later phase | poisoning/leak | 1.1+ |
 | CM-36 | Provisional performance budgets | `bench.py`, `docs/benchmarks.md` | complete | 100-iteration baseline within targets | unmeasured claims | 1.0 |

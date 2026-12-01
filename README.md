@@ -30,7 +30,7 @@ blocked until the owner-present acceptance runs.
 
 ## Evidence
 
-- `python -m pytest` → **88 passed**
+- `python -m pytest` → **89 passed**
 - `python -m uami demo --data-dir <root>` → agent A stores a procedure,
   agent B retrieves and applies it, `"passed": true` (19/19 checks; also run
   against the real `<data-root>` root)

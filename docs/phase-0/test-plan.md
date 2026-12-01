@@ -46,7 +46,7 @@ Environment: Windows 11 `10.0.26300`, Python 3.13.15, SQLite 3.50.4,
 `synchronous=FULL`.
 
 Command: `python -m pytest`
-Result: **88 passed in 7.41 s**.
+Result: **89 passed in 6.15 s**.
 
 | Suite | File | What ran |
 |---|---|---|
@@ -58,6 +58,7 @@ Result: **88 passed in 7.41 s**.
 | Retrieval | `test_retrieval.py` | three tiers, budget, deadline degradation, handle binding/expiry/opacity, periodic purge, reason safety |
 | Outbox | `test_outbox.py` | atomic commit, reopen, corrupt-tail quarantine, counter mismatch, idempotent ack, 80-thread concurrency |
 | Crash | `test_crash.py` | abrupt interpreter kill keeps acknowledged write; uncommitted write rolls back; reopen preserves history/relations |
+| Multi-process | `test_multiprocess.py` | three OS processes commit 30 records to one WAL store; chain and FTS stay consistent |
 | Service | `test_service.py` | readiness after recovery, 12 states, corruption blocks readiness, heartbeat, stop file |
 | MCP | `test_mcp.py` | real stdio subprocess: initialize, tools/list (9), retain, search, handle expansion, status, structured error |
 | E2E | `test_e2e.py` | agent A procedure → agent B retrieval/application, 19 checks |
