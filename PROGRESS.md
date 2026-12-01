@@ -4,7 +4,7 @@
 > If a run is interrupted, read this file top to bottom and resume at the
 > first unchecked item. Do not trust chat history over this file.
 
-Last updated: 2026-12-01 (night run, checkpoint 2)
+Last updated: 2026-12-01 (night run, checkpoint 4)
 Authorized level: A3 · Phase ceiling: 1.0
 Repo: `H:\Hermes-Workspace\Hermes-Workspace\opencode\projects\UAMI`
 Data root: `H:\UAMI\data`
@@ -21,18 +21,16 @@ Data root: `H:\UAMI\data`
 - [x] Read v1.5 spec + prompt fully
 - [x] Standalone project boundary recorded (ADR-0001)
 - [x] Data root decided + install prompt policy (ADR-0003)
-- [x] Capability matrix seeded (v1.5, 42 rows)
+- [x] Capability matrix finalized (42 rows, evidence-linked)
 - [x] Risk register seeded (35 risks)
 - [x] Review disposition log seeded
-- [x] Standards register created (`docs/standards.md`)
-- [x] Benchmarks plan + provisional budgets (`docs/benchmarks.md`)
-- [x] MCP spec revision verified live: `2026-07-28`
-- [x] MCP Python SDK verified: `mcp 2.3.0` (`MCPServer`, not `FastMCP`)
-- [x] jsonschema `4.26.0` installed for 2020-12 validation
-- [ ] Competitor comparison (Hindsight)
-- [ ] ADR-0002 accepted with storage/durability evidence
-- [ ] Migration/compatibility plan detail
-- [ ] Phase 0 gate self-assessment written
+- [x] Standards register verified (MCP `2026-07-28`, `mcp 2.3.0`, SQLite `3.50.4`)
+- [x] Benchmarks reference profile + measured baseline
+- [x] Competitor comparison written (no benchmark claims)
+- [x] ADR-0002 accepted for core; boot-start row left open
+- [x] Migration/compatibility plan
+- [x] Phase 0 gate self-assessment written
+- [ ] Owner signs Phase 0
 
 ## Phase 1.0 — falsification slice
 
@@ -41,65 +39,93 @@ Data root: `H:\UAMI\data`
 - [x] `mcp 2.3.0`, `pytest 9.2.0`, `jsonschema 4.26.0`
 - [x] Data root write probe passed (H:\UAMI\data)
 
-### Core (all implemented)
-- [x] `ids.py` UUIDv7 + monotonic guard — tests/test_ids.py
+### Core (implemented)
+- [x] `ids.py` UUIDv7 + monotonic guard
 - [x] `errors.py` structured codes
 - [x] `canonical.py` canonical JSON, hashes, timestamps
-- [x] `config.py` data-dir resolution, no fallback, layout — tests/test_config.py
-- [x] `schema.py` envelope, semver, required_features, JSON Schema — tests/test_schema.py
-- [x] `authority.py` ladder, human-only `user_confirmed` — tests/test_authority.py
+- [x] `config.py` data-dir resolution, no fallback, layout
+- [x] `schema.py` envelope, semver, required_features, JSON Schema
+- [x] `authority.py` ladder, human-only `user_confirmed`
 - [x] `identity.py` actors, permissions, permission-safe read check
 - [x] `storage.py` SQLite WAL + FULL, migrations, event hash chain, FTS5
-- [x] `core.py` retain/get/revise/relate/traverse/history/status — tests/test_core.py
-- [x] `retrieval.py` exact+FTS5, reason, handles, telemetry — tests/test_retrieval.py
-- [x] `outbox.py` atomic seq+entry+hash, validation, quarantine — tests/test_outbox.py
-- [x] `service.py` 12-state machine, readiness after recovery — tests/test_service.py
-- [x] `mcp_server.py` 9 stdio tools — tests/test_mcp.py
-- [x] `cli.py` init/serve/status/doctor/demo/confirm/bench/outbox/agent-bootstrap/schema
-- [x] `demo.py` agent A → agent B falsification slice — tests/test_e2e.py
+- [x] `core.py` retain/get/revise/relate/traverse/history/status
+- [x] `retrieval.py` exact+FTS5, reason, handles, telemetry
+- [x] `outbox.py` atomic seq+entry+hash, validation, quarantine
+- [x] `service.py` 12 states, readiness, heartbeat supervisor
+- [x] `mcp_server.py` 9 stdio tools
+- [x] `cli.py` init/serve/host/status/doctor/demo/confirm/bench/outbox/agent-bootstrap/schema
+- [x] `demo.py` agent A → agent B slice (19 checks)
 
-### Tests — 84 passed
+### Tests — 88 passed
 - [x] unit: ids, schema, authority, config
 - [x] integration: retain/get/revise/history, relations ≤1 hop, authz
 - [x] retrieval: exact + lexical, budget, reason, handle authz + expiry
 - [x] outbox: persistence, atomic seq, corrupt-tail quarantine, 80-thread concurrency
 - [x] crash: abrupt process kill keeps acknowledged write; uncommitted write rolls back
+- [x] service: readiness, corruption block, heartbeat, stop file
 - [x] MCP: initialize + tools/list + tools/call over real stdio subprocess
-- [x] e2e: agent A retains procedure, agent B retrieves + applies (20 checks)
+- [x] e2e: agent A retains procedure, agent B retrieves + applies
 - [x] perf: retain p95 / context p95 vs provisional budgets
+- [x] authz: write to an ungranted namespace is denied
+- [x] handles: expired handles purged every 64 issues without failing issuance
 
 ### Measured baseline (2026-12-01)
 Profile: Windows 11 10.0.26300, Python 3.13.15, SQLite 3.50.4, WAL, 100 iterations.
-- `memory_retain` p50 4.999 ms / p95 5.054 ms / p99 10.977 ms / max 49.987 ms
-- `memory_context` (warm, lexical) p50 23.966 ms / p95 24.976 ms / p99 29.1 ms
-- Target: retain p95 < 50 ms, context p95 < 300 ms → **within targets**
-- Recorded in `docs/benchmarks.md`.
+- `memory_retain` p50 4.999 / p95 5.054 / p99 10.977 / max 49.987 ms
+- `memory_context` p50 23.966 / p95 24.976 / p99 29.100 ms
+- Targets 50 ms / 300 ms → within targets. Recorded in `docs/benchmarks.md`.
+
+### Real installation evidence (2026-12-01)
+- Data root `H:\UAMI\data`, installation id
+  `01a23155-6df2-7000-83b7-8f21972e1442`.
+- `uami demo --data-dir H:\UAMI\data` → `"passed": true`, 19/19 checks,
+  `service_state: ONLINE_READY`.
+- Post-demo `uami status` → `ready: true`, `journal_mode: wal`,
+  records 3, events 4. Demo records are additive; the store was not reset.
 
 ### Adapters / service
 - [x] Adapter bootstrap CLI emits OpenCode + generic descriptors
-- [ ] OpenCode/Hermes real client restart verification (needs owner)
-- [ ] Windows service scripts (install/uninstall) — build, do NOT register
-- [ ] Startup conformance documented; real-framework restart test pending owner
+- [x] Startup-task scripts written (`scripts/service/`), require explicit confirm
+- [x] Supervised heartbeat host (`uami host`, `diagnostics/host.json`)
+- [ ] Startup task registration + reboot verification (owner only)
+- [ ] Real OpenCode/Hermes restart verification (owner only)
 
 ### Docs
-- [ ] ARCHITECTURE.md
-- [ ] docs/data-model.md
-- [ ] docs/contracts/mcp.md
-- [ ] docs/install.md
-- [ ] docs/operations.md
-- [ ] Phase 1.0 report with actual results
+- [x] ARCHITECTURE.md
+- [x] docs/data-model.md
+- [x] docs/contracts/mcp.md
+- [x] docs/install.md
+- [x] docs/operations.md
+- [x] docs/security/threat-model.md
+- [x] docs/phase-1.0-report.md
+- [x] README quick start
 
 ## Blocked on owner (do not fake)
 
-- [ ] Cold-boot / power-loss test (needs machine access)
-- [ ] Windows service registration + reboot verification
+- [ ] Cold-boot / machine power-loss test
+- [ ] Startup task registration + reboot verification
 - [ ] Real OpenCode/Hermes/Codex/Claude restart tests
 - [ ] Phase 0 / Phase 1.0 gate signatures
+- [ ] Phase 1.1 start (blocked by the above)
+
+## Resume instructions
+
+1. Read this file and `docs/phase-1.0-report.md`.
+2. Run `python -m pytest`; expect 88 passed.
+3. Run `uami demo --data-dir H:\UAMI\data`; expect `"passed": true`.
+4. If the owner is present, run the four acceptance steps in
+   `docs/phase-1.0-report.md` §Gate recommendation.
+5. Do not start Phase 1.1 before those pass.
 
 ## Log
 
 - 2026-12-01: repo scaffolded, v1.5 aligned, data root created, venv built,
   MCP spec revision verified.
 - 2026-12-01: core + storage + retrieval + outbox + service + MCP + CLI
-  implemented. 84 tests pass in 5.18 s. Demo A→B passes. Baseline measured
-  within provisional budgets.
+  implemented. 84 tests pass. Demo A→B passes. Baseline within budgets.
+- 2026-12-01: heartbeat host, service scripts, architecture/data-model/
+  contracts/install/operations/threat-model/phase-1.0 report written.
+  86 tests pass in 5.32 s.
+- 2026-12-01: namespace write authorization tightened, periodic expired
+  handle purge added, standards wording corrected to what was verified.
+  88 tests pass in 7.41 s. Real-root demo passes 19/19; status ready.

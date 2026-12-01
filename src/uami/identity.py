@@ -64,9 +64,7 @@ class Actor:
         return self.kind == "agent"
 
     def can(self, permission: str) -> bool:
-        return self.kind in {"human", "system"} and permission in self.permissions or (
-            permission in self.permissions
-        )
+        return permission in self.permissions
 
     def require(self, permission: str) -> None:
         if not self.can(permission):

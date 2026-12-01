@@ -15,24 +15,22 @@ layer.
 
 from __future__ import annotations
 
-import json
 import time
 from pathlib import Path
 from typing import Any, Sequence
 
 from . import authority as authority_rules
-from .canonical import canonical_json, content_hash, now_iso
+from .canonical import canonical_json, now_iso
 from .config import resolve_data_dir, validate_data_dir
 from .errors import (
     AuthorizationError,
     ConflictError,
-    InvalidQuery,
     NotFound,
     SchemaError,
 )
 from .identity import Actor, may_read
 from .ids import uuid7_str
-from .retrieval import RetrievalEngine, estimate_tokens
+from .retrieval import RetrievalEngine
 from .schema import (
     ACCESS_SCOPES,
     CLAIM_TYPES,
@@ -156,12 +154,10 @@ class MemoryCore:
             raise SchemaError(f"unknown record_type {record_type!r}")
         if not isinstance(payload, dict):
             raise SchemaError("payload must be a JSON object")
-        if namespace_id not in {DEFAULT_NAMESPACE, *actor.namespaces}:
-            if not actor.may_access(namespace_id):
-                raise AuthorizationError(
-                    f"actor {actor.id!r} may not write to namespace {namespace_id!r}"
-                )
-
+        if not actor.may_access(namespace_id):
+            raise AuthorizationError(
+                f"actor {actor.id!r} may not write to namespace {namespace_id!r}"
+            )
         scope = access_scope or ("namespace" if namespace_id != "shared" else "shared")
         if scope not in ACCESS_SCOPES:
             raise SchemaError(f"unknown access_scope {scope!r}")

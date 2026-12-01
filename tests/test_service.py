@@ -10,7 +10,9 @@ from uami.service import (
     ONLINE_READY,
     STATES,
     SYNC_BLOCKED_LOCAL_CORRUPTION,
+    HeartbeatHost,
     open_service,
+    host_health_path,
 )
 
 
@@ -88,3 +90,34 @@ def test_offline_queue_returns_queued_locally(tmp_path: Path) -> None:
         assert queued["seq"] == 1
     finally:
         service.stop()
+
+
+def test_supervisor_heartbeat_is_readable_and_ready(tmp_path: Path) -> None:
+    root = tmp_path / "data"
+    service = open_service(root)
+    host = HeartbeatHost(service, interval_seconds=0.01)
+    try:
+        payload = host.run(max_beats=2)
+    finally:
+        service.stop()
+    assert payload["ready"] is True
+    assert payload["beat"] == 1
+    assert payload["pid"] > 0
+    assert payload["transport"] == "stdio-per-client"
+    on_disk = host_health_path(root)
+    assert on_disk.exists()
+    text = on_disk.read_text(encoding="utf-8")
+    assert '"state": "ONLINE_READY"' in text
+
+
+def test_supervisor_stops_on_stop_file(tmp_path: Path) -> None:
+    root = tmp_path / "data"
+    service = open_service(root)
+    stop = tmp_path / "stop"
+    host = HeartbeatHost(service, interval_seconds=0.01, stop_file=stop)
+    try:
+        stop.write_text("stop", encoding="utf-8")
+        payload = host.run()
+    finally:
+        service.stop()
+    assert payload["beat"] == 0

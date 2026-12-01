@@ -4,6 +4,7 @@ import pytest
 
 from conftest import procedure_payload
 from uami.errors import (
+    AuthorizationError,
     AuthorityError,
     ConflictError,
     NotFound,
@@ -107,6 +108,15 @@ def test_namespace_isolation(core, agent_a) -> None:
     outsider = Actor(id="agent:out", kind="agent", namespaces=frozenset({"other"}))
     with pytest.raises(NotFound):
         core.get(outsider, stored["id"])
+
+
+def test_write_to_ungranted_namespace_is_denied(core) -> None:
+    scoped = agent_actor("agent:scoped", namespaces=frozenset({"team"}))
+    with pytest.raises(AuthorizationError):
+        core.retain(scoped, "semantic", {"statement": "nope"}, namespace_id="shared")
+    assert core.retain(
+        scoped, "semantic", {"statement": "yes"}, namespace_id="team"
+    )["status"] == "stored"
 
 
 def test_cross_namespace_relation_denied(core, agent_a) -> None:
