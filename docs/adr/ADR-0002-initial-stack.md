@@ -1,7 +1,7 @@
 # ADR-0002 — Phase 1 storage and runtime stack
 
 - Status: **Accepted for the Phase 1.0 local core.** The Windows
-  boot-start row remains unvalidated until an owner-present reboot test.
+  boot-start row was validated by an owner-present cold boot on 2026-12-01.
 - Date: 2026-12-01
 - Phase: 0 decision, validated in Phase 1.0
 - Supersedes: the proposed candidate in this file's history
@@ -28,9 +28,10 @@ fits every medium.
 5. **Transport:** MCP stdio (`mcp 2.3.0`, `MCPServer`) for local agents.
    Authenticated Streamable HTTP stays deferred to an authorized phase.
 6. **Service host:** the Windows startup task is registered as SYSTEM
-   (ServiceAccount, Highest, AtStartup); a manual start produced an
-   `ONLINE_READY` heartbeat. The cold-boot reboot test is still pending.
-   Readiness semantics are implemented in `service.py`.
+   (ServiceAccount, Highest, AtStartup) and **validated at cold boot**: it ran
+   at `13:23:17` after boot `13:22:49`, and the host process was owned by
+   `NT AUTHORITY\SYSTEM` with `ONLINE_READY`. Readiness semantics are
+   implemented in `service.py`.
 7. **Data root:** owner-selected `UAMI_DATA_DIR`, never defaulted
    (ADR-0003).
 
@@ -63,7 +64,8 @@ fits every medium.
 - Fast local iteration and a simple backup story.
 - Must enforce single-writer ownership and monitor WAL growth.
 - Must refuse unsupported network filesystems rather than downgrade.
-- The service-host row must be closed by an owner-present reboot test before
-  Phase 1.0 can be declared complete.
+- The service-host row is closed by the 2026-12-01 cold-boot test: the SYSTEM
+  task ran at boot and the host reported `ONLINE_READY`.
+  Phase 1.0 still awaits interactive Codex/Kiro proof and owner signatures.
 - A schema change requires the migration procedure in
   `docs/phase-0/migration-plan.md`.

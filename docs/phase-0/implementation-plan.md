@@ -31,7 +31,7 @@ scope checks, search/get/history/relate with authorization tests.
 |---|---|
 | MCP stdio over the core | done, 9 tools, real client test |
 | Readiness state machine | done for local states |
-| Windows boot-start install/uninstall | task registered (SYSTEM, AtStartup); **reboot pending** |
+| Windows boot-start install/uninstall | SYSTEM AtStartup task validated at cold boot (2026-12-01) |
 | Diagnostics/admin CLI | status, doctor, outbox, host heartbeat |
 | Contract tests against real MCP clients | MCP Python SDK client done; other clients pending |
 
@@ -43,7 +43,7 @@ scope checks, search/get/history/relate with authorization tests.
 | Crash at checkpoint/index/backup | not done |
 | Online backup + restore drill | not started |
 | Multi-agent concurrency | outbox concurrency done; multi-process write contention not soaked |
-| Cold boot / delayed volume | **blocked on owner** |
+| Cold boot / delayed volume | cold boot **proven** 2026-12-01; delayed/missing volume not tested |
 | 24 h soak on real data root | not started |
 
 ## M5 — Adapters — partial
@@ -51,10 +51,10 @@ scope checks, search/get/history/relate with authorization tests.
 | Item | Status |
 |---|---|
 | Adapter descriptor + identity bootstrap | done |
-| OpenCode adapter | configured; live hot-load verified, restart pending |
-| Hermes adapter | configured via `hermes mcp add` (9/9 tools); restart pending |
-| Claude/Codex/Kiro adapters | configured; restart pending |
-| Real restart tests | **blocked on owner** |
+| OpenCode adapter | configured; post-reboot `memory_status` verified |
+| Hermes adapter | configured; post-reboot `mcp test` connected, 9 tools |
+| Claude/Codex/Kiro adapters | Claude connected post-reboot; Codex/Kiro interactive session pending |
+| Real restart tests | OpenCode/Hermes/Claude done; Codex/Kiro pending |
 
 ## Phase 1.1 scope (not started)
 

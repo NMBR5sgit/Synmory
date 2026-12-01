@@ -1,0 +1,12 @@
+﻿=== post-reboot task verify 2026-12-01T13:50:54.5799962-06:00 ===
+state=Running
+exec=H:\Hermes-Workspace\Hermes-Workspace\opencode\projects\UAMI\.venv\Scripts\python.exe
+args=-m uami host --data-dir "H:\UAMI\data"
+workdir=H:\Hermes-Workspace\Hermes-Workspace\opencode\projects\UAMI
+principal=SYSTEM logon=ServiceAccount runlevel=Highest
+trigger=MSFT_TaskBootTrigger enabled=True
+last_run=12/01/2026 13:23:17 last_result=267009
+host_pid=12792 host_state=ONLINE_READY host_ready=True host_started=2026-12-01T19:23:31.829Z
+process_owner=NT AUTHORITY\SYSTEM process_start=12/01/2026 13:23:19
+last_boot=12/01/2026 13:22:49
+exit_code=0

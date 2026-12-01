@@ -1,8 +1,8 @@
 # Phase 1.0 Report — Falsification Slice
 
-Date: 2026-12-01 · Spec: v1.5 · Status: **engineering slice passes;
-SYSTEM boot-start task registered; reboot proof and real client restarts
-pending owner.**
+Date: 2026-12-01 · Spec: v1.5 · Status: **engineering slice passes; cold
+boot with no login proven; interactive Codex/Kiro session proof and owner
+gate signatures remain.**
 
 ## Question the slice had to answer
 
@@ -12,8 +12,8 @@ service, automatic adapter initialization, and a durable outbox — without
 remote infrastructure and without hidden state?
 
 Answer: **yes for the memory, retrieval, durability, MCP, outbox, readiness,
-and startup-task parts; not yet proven for cold boot and real client
-restart**, which require owner-present machine restarts.
+cold boot, and OpenCode/Hermes/Claude reconnection parts; interactive
+Codex/Kiro session proof and machine-level power loss remain open.**
 
 ## What was executed
 
@@ -29,6 +29,8 @@ restart**, which require owner-present machine restarts.
 | Outbox concurrency | `tests/test_outbox.py` | 80 concurrent enqueues, sequences 1–80, chain valid |
 | Corrupt outbox tail | `tests/test_outbox.py`, `test_service.py` | quarantined from bad seq; prefix preserved; readiness blocked |
 | Readiness gate (real MCP) | `scripts/acceptance/readiness_gate.py` | 7/7: retain refused `service_not_ready`; `ready: false`; `SYNC_BLOCKED_LOCAL_CORRUPTION` |
+| Cold boot | `scripts/acceptance/post_reboot_check.py` | 13/13 checks; SYSTEM task ran at boot; fresh `ONLINE_READY` host |
+| Post-reboot clients | OpenCode, Hermes, Claude | OpenCode `memory_status` new boot id; Hermes 9 tools in 1452 ms; Claude Connected |
 | Adapter descriptors | `tests/test_adapter_cli.py` | 6 framework labels; JSON/TOML fragments parse; commands correct |
 | Performance | `python -m uami bench --iterations 100` | retain p95 5.054 ms; context p95 24.976 ms |
 
@@ -82,30 +84,31 @@ These were real failures; none were waived.
 
 - OpenCode, Hermes, Claude Code, Codex, and Kiro are pointed at this
   installation; every client config was backed up first.
-- OpenCode hot-loaded the server in the running session: 9 tools live, and
-  `memory_status` returned `agent:opencode`, `ONLINE_READY`, the real root,
-  and `integrity_check: ok`.
-- Claude Code reports `Connected`; Hermes saved 9/9 tools; Codex config
-  parses with the server enabled; Kiro config validates.
+- OpenCode hot-loaded the server: 9 tools live, and `memory_status` returned
+  `agent:opencode`, `ONLINE_READY`, the real root, and `integrity_check: ok`.
 - The `UAMI Memory Host` task is registered as SYSTEM, ServiceAccount,
-  Highest, AtStartup. A manual start produced a fresh `ONLINE_READY`
-  `diagnostics/host.json` (pid 22684) and task result `267009` (running).
-- **No client restart and no reboot have been performed.** Config acceptance
-  is not restart evidence.
+  Highest, AtStartup.
+- **Cold boot proven:** the machine rebooted with no interactive login. The
+  task last ran at `13:23:17` local (boot `13:22:49`); host process pid 12792
+  is owned by `NT AUTHORITY\SYSTEM`, started `19:23:31Z`, and reported
+  `ONLINE_READY`, `ready: true`, 3 records, integrity ok.
+- **Post-reboot clients:** OpenCode `memory_status` returned `agent:opencode`
+  on new boot id `01a23328-84c6-7000-a455-7d77e2c26cad`; `hermes mcp test
+  uami` connected in 1452 ms with 9 tools; `claude mcp get uami` reports
+  `Connected`. Codex and Kiro configs remain enabled/valid but no interactive
+  session has called `memory_status` yet.
+- Evidence: `docs/evidence/post-reboot.json`,
+  `docs/evidence/2026-12-01-post-reboot-task.txt`.
 
 ## What is not proven
 
-1. **Windows cold boot with no login.** The SYSTEM AtStartup task is
-   registered and a manual start is proven; the machine has not been
-   rebooted. `docs/standards.md` and ADR-0002 keep this row open.
-2. **Real client restart auto-start** for OpenCode, Hermes, Claude Code,
-   Codex, and Kiro. Configs are written; no client was restarted. OpenCode's
-   live hot-load and Claude's connection check are not restart proofs.
-3. **Cold boot / power loss at the machine level.** Process-kill durability
-   is proven; physical power loss is not.
-4. **Backup restore drill** (Phase 1.1, CM-32).
-5. **Large-corpus and 24 h soak** (Phase 1.1, CM-41).
-6. **Adversarial memory benchmark** (release gate, Phase 1.1+).
+1. **Interactive Codex and Kiro sessions.** Their configs parse and are
+   enabled; neither agent has called `memory_status` from a real session.
+2. **Machine-level power loss.** Clean cold boot is proven; physical power
+   loss is a distinct failure mode and has not been run.
+3. **Backup restore drill** (Phase 1.1, CM-32).
+4. **Large-corpus and 24 h soak** (Phase 1.1, CM-41).
+5. **Adversarial memory benchmark** (release gate, Phase 1.1+).
 
 ## Scope discipline
 
@@ -115,16 +118,13 @@ No deletion workflow was added. Nothing was copied from AgentWiki.
 
 ## Gate recommendation
 
-Do not declare Phase 1.0 complete yet. Run the owner-present acceptance:
+Cold boot and readiness are proven. Remaining owner-present acceptance:
 
-1. Reboot; confirm the `UAMI Memory Host` task starts with no login and
-   writes a fresh `ONLINE_READY` `diagnostics/host.json`. Run
-   `scripts/acceptance/post_reboot_check.py` immediately after reboot; it
-   records `docs/evidence/post-reboot.json`.
+1. Launch Codex and Kiro and call `memory_status`; confirm each returns its
+   own `agent:codex` / `agent:kiro` identity.
 2. Confirm MCP readiness is false until recovery finishes (already
    demonstrated against a corrupted scratch outbox: 7/7 checks).
-3. Restart OpenCode, Hermes, Claude Code, Codex, and Kiro; confirm each
-   connects and `memory_status` returns its own `agent:<client>` identity.
-4. Record results here and in `PROGRESS.md`.
+3. Record results here and in `PROGRESS.md`, then sign the Phase 0 /
+   Phase 1.0 gates.
 
 If those pass, Phase 1.0 can be signed and Phase 1.1 planning may begin.

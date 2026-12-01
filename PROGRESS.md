@@ -4,7 +4,7 @@
 > If a run is interrupted, read this file top to bottom and resume at the
 > first unchecked item. Do not trust chat history over this file.
 
-Last updated: 2026-12-01 (multi-client wiring + startup task registered)
+Last updated: 2026-12-01 (cold boot proven; post-reboot clients verified)
 Authorized level: A3 · Phase ceiling: 1.0
 Repo: `H:\Hermes-Workspace\Hermes-Workspace\opencode\projects\UAMI`
 Data root: `H:\UAMI\data`
@@ -105,7 +105,12 @@ Profile: Windows 11 10.0.26300, Python 3.13.15, SQLite 3.50.4, WAL, 100 iteratio
 - [x] Manual start of the task produced fresh `diagnostics/host.json`:
   `ONLINE_READY`, `ready: true`, pid 22684; task state `Running`, last result
   `267009` (0x41301 = currently running)
-- [ ] Reboot / cold-boot proof of the startup task (owner deferred the reboot)
+- [x] **Cold-boot proof (2026-12-01):** machine rebooted; task last run
+  `13:23:17` local after last boot `13:22:49`; host process pid 12792 owned by
+  `NT AUTHORITY\SYSTEM`, started `19:23:31Z`, state `ONLINE_READY`,
+  `ready: true`, 3 records, integrity ok. No interactive login was used.
+  Evidence: `docs/evidence/2026-12-01-post-reboot-task.txt` and
+  `docs/evidence/post-reboot.json`.
 
 ### Multi-client wiring (2026-12-01)
 
@@ -113,19 +118,19 @@ All client configs were backed up first to
 `H:\UAMI\backups\client-configs\20261201-110833`.
 
 - [x] OpenCode — `C:\Users\User\.config\opencode\opencode.json`; hot-loaded
-  in the running session, 9 UAMI tools live; `memory_status` returned
-  `actor_id: agent:opencode`, `ONLINE_READY`, real root, integrity ok
-- [x] Hermes — `hermes mcp add`; saved 9/9 tools; `hermes mcp list` shows
-  `uami` enabled
-- [x] Claude Code — `claude mcp add -s user`; `claude mcp get uami` reports
-  `Status: Connected`
+  in the running session, 9 UAMI tools live; **after reboot** `memory_status`
+  returned `actor_id: agent:opencode`, `ONLINE_READY`, real root, integrity
+  ok, new boot id `01a23328-84c6-7000-a455-7d77e2c26cad`
+- [x] Hermes — `hermes mcp add`; saved 9/9 tools; after reboot
+  `hermes mcp test uami` → `Connected (1452ms)`, 9 tools discovered
+- [x] Claude Code — `claude mcp add -s user`; after reboot
+  `claude mcp get uami` reports `Status: Connected`
 - [x] Codex — `~/.codex/config.toml` contains `[mcp_servers.uami]`;
   `tomllib` parses it and `codex mcp list --json` shows `enabled: true`
 - [x] Kiro — `~/.kiro/settings/mcp.json` contains `mcpServers.uami`;
   JSON validates with `UAMI_AGENT_ID=agent:kiro`, `disabled: false`
-- [ ] Real **restart** verification for each client (OpenCode hot-load and
-  Claude connection are verified; Hermes/Codex/Kiro config acceptance is not
-  a restart test)
+- [ ] Interactive session call for Codex and Kiro (`memory_status` from a
+  real Codex/Kiro agent session). Config acceptance is not session proof.
 
 ### Docs
 - [x] ARCHITECTURE.md
@@ -137,11 +142,10 @@ All client configs were backed up first to
 - [x] docs/phase-1.0-report.md
 - [x] README quick start
 
-## Blocked on owner (do not fake)
+## Remaining owner actions (do not fake)
 
-- [ ] Cold-boot / machine power-loss test (startup task registered; reboot
-  deliberately deferred by owner)
-- [ ] Real client restart tests for OpenCode, Hermes, Claude Code, Codex, Kiro
+- [ ] Interactive Codex and Kiro session calls (`memory_status`)
+- [ ] Machine-level power loss (distinct from a clean cold boot; not run)
 - [ ] Phase 0 / Phase 1.0 gate signatures
 - [ ] Phase 1.1 start (blocked by the above)
 
@@ -191,3 +195,12 @@ All client configs were backed up first to
   through a real MCP stdio client: retain refused with `service_not_ready`,
   status `ready: false`, state `SYNC_BLOCKED_LOCAL_CORRUPTION`, 7/7 checks.
   Transcript saved in `docs/evidence/2026-12-01-readiness-gate.json`.
+- 2026-12-01: machine rebooted for cold-boot acceptance. Task last run
+  13:23:17 local (boot 13:22:49); host pid 12792 owned by SYSTEM, started
+  19:23:31Z, `ONLINE_READY`, ready, 3 records, integrity ok. Evidence:
+  `docs/evidence/2026-12-01-post-reboot-task.txt`,
+  `docs/evidence/post-reboot.json`.
+- 2026-12-01: post-reboot client checks: OpenCode `memory_status` returned
+  `agent:opencode` on a new boot id; Hermes `mcp test uami` connected in
+  1452 ms with 9 tools; Claude reports Connected; Codex and Kiro configs
+  remain enabled/valid. Codex/Kiro interactive session calls still pending.

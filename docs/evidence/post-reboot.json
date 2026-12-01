@@ -1,0 +1,77 @@
+{
+  "all_passed": true,
+  "boot_time": "2026-12-01T19:22:49.500000+00:00",
+  "checked_at": "2026-12-01T19:50:35.458862Z",
+  "checks": {
+    "boot_time_known": true,
+    "claude_connected": true,
+    "codex_enabled": true,
+    "hermes_listed": true,
+    "host_health_present": true,
+    "host_heartbeat_after_boot": true,
+    "host_online_ready": true,
+    "host_ready": true,
+    "host_started_after_boot": true,
+    "kiro_config_present": true,
+    "opencode_config_present": true,
+    "status_journal_wal": true,
+    "status_ready": true
+  },
+  "clients": {
+    "claude": {
+      "config": "C:\\Users\\User\\.claude.json",
+      "connected": true,
+      "error": "",
+      "output": "uami:\n  Scope: User config (available in all your projects)\n  Status: \u2714 Connected\n  Type: stdio\n  Command: H:\\Hermes-Workspace\\Hermes-Workspace\\opencode\\projects\\UAMI\\.venv\\Scripts\\python.exe\n  Args: -m uami serve --data-dir H:\\UAMI\\data\n  Environment:\n    UAMI_DATA_DIR=H:\\UAMI\\data\n    UAMI_AGENT_ID=agent:claude\n    UAMI_AGENT_FRAMEWORK=claude\n    UAMI_NAMESPACES=shared\n\nTo remove this server, run: claude mcp remove uami -s user"
+    },
+    "codex": {
+      "config": "C:\\Users\\User\\.codex\\config.toml",
+      "enabled": true,
+      "present": true
+    },
+    "hermes": {
+      "config": "C:\\Users\\User\\AppData\\Local\\hermes\\config.yaml",
+      "enabled": true,
+      "error": "",
+      "listed": true,
+      "output": "MCP Servers:\n\n  Name             Transport                      Tools        Status    \n  \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  craft-anything   C:\\Users\\User\\AppData\\Loc...   all          \u2713 enabled\n  uami             H:\\Hermes-Workspace\\Herme...   all          \u2713 enabled"
+    },
+    "kiro": {
+      "agent": "agent:kiro",
+      "config": "C:\\Users\\User\\.kiro\\settings\\mcp.json",
+      "disabled": false,
+      "present": true
+    },
+    "opencode": {
+      "agent": "agent:opencode",
+      "config": "C:\\Users\\User\\.config\\opencode\\opencode.json",
+      "enabled": true,
+      "present": true
+    }
+  },
+  "host_health": {
+    "beat": 107,
+    "heartbeat_at": "2026-12-01T19:50:17.401Z",
+    "integrity": "ok",
+    "pid": 12792,
+    "ready": true,
+    "records": 3,
+    "started_at": "2026-12-01T19:23:31.829Z",
+    "state": "ONLINE_READY"
+  },
+  "restart_proof_pending": [
+    "Open each client and call memory_status; this script cannot prove a client restart by itself."
+  ],
+  "schema": "uami.post-reboot.v1",
+  "status": {
+    "journal_mode": "wal",
+    "ready": true,
+    "records": 3
+  },
+  "task": {
+    "available": false,
+    "error": "Get-ScheduledTask : No MSFT_ScheduledTask objects found with property 'TaskName' equal to 'UAMI Memory Host'.  Verify \nthe value of the property and retry.\nAt line:1 char:6\n+ $t = Get-ScheduledTask -TaskName 'UAMI Memory Host' -ErrorAction Stop ...\n+      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n    + CategoryInfo          : ObjectNotFound: (UAMI Memory Host:String) [Get-ScheduledTask], CimJobException\n    + FullyQualifiedErrorId : CmdletizationQuery_NotFound_TaskName,Get-ScheduledTask",
+    "needs_elevation": true,
+    "note": "non-admin shells cannot enumerate machine tasks; run the elevated verifier"
+  }
+}
