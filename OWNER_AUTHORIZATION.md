@@ -17,11 +17,23 @@ commit) to change what the agent may do without asking.
 ### Current level
 
 ```text
-LEVEL: A1
-AUTHORIZED PHASE: 0 (Research and workspace assessment)
-SCOPE: this repository only
+LEVEL: A3
+AUTHORIZED PHASE: 0 closeout, then 1.0 (falsification slice)
+SCOPE: this repository and the selected data root
 EXPIRES: when the level line changes
 ```
+
+Granted verbally by the owner on 2026-12-01: "work autonomously unless you
+need to get information or permission from me." Constraints the agent
+imposes on itself for unattended work:
+
+- No reboot, cold-boot, or power-loss test that interrupts the owner's
+  machine. Implement and document them; run them when the owner is present.
+- No Windows service registration or machine-wide install while the owner
+  is asleep. Build the installer and service host; defer the actual
+  registration and boot test.
+- No destructive action against any existing data.
+- Phase 1.0 is the ceiling. Phase 1.1 and later stay blocked.
 
 To grant free rein, replace the block above with one of:
 
