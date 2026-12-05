@@ -74,7 +74,7 @@ ask about anything else.
 1. **Irreversible or destructive** actions against real user data
    (delete, overwrite, truncate, re-key, drop).
 2. **Live data-root changes** — moving, relocating, or re-initializing
-   `UAMI_DATA_DIR` contents.
+   `SYNMORY_DATA_DIR` contents.
 3. **Credentials, secrets, accounts, or paid services.**
 4. **Exposing the service beyond loopback** (LAN, VPN, tunnel, public).
 5. **Declaring a phase complete** when any MUST-level gate is unverified

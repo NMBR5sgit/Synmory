@@ -1,0 +1,62 @@
+{
+  "all_passed": true,
+  "checks": {
+    "adversarial_no_failed_probes": true,
+    "adversarial_suite_all_passed": true,
+    "outbox_validation_failed": true,
+    "retain_error_code": true,
+    "retain_refused": true,
+    "server_exposes_nine_tools": true,
+    "service_not_ready": true,
+    "state_is_corruption": true,
+    "status_visible": true
+  },
+  "observed": {
+    "adversarial": {
+      "all_passed": true,
+      "failed": 0,
+      "failed_probes": [],
+      "passed": 14,
+      "probe_count": 14
+    },
+    "outbox_validation": {
+      "entries": 1,
+      "last_acked_seq": 0,
+      "last_seq": 1,
+      "max_seq": 1,
+      "ok": false,
+      "problem": "outbox was already quarantined",
+      "quarantined_from": 1,
+      "state": "SYNC_BLOCKED_LOCAL_CORRUPTION",
+      "valid_prefix": 0
+    },
+    "ready": false,
+    "retain": {
+      "error": {
+        "code": "service_not_ready",
+        "detail": {
+          "recovery": {
+            "event_chain": {
+              "events": 0,
+              "first_bad_seq": null,
+              "ok": true
+            },
+            "fts_rows": 0,
+            "fts_self_healed": false,
+            "integrity_check": "ok",
+            "journal_mode": "wal",
+            "ok": true,
+            "records": 0
+          },
+          "state": "SYNC_BLOCKED_LOCAL_CORRUPTION"
+        },
+        "message": "Synmory service is not ready (state SYNC_BLOCKED_LOCAL_CORRUPTION); recovery must complete before memory operations are served"
+      },
+      "ok": false
+    },
+    "state": "SYNC_BLOCKED_LOCAL_CORRUPTION",
+    "tool_count": 9
+  },
+  "schema": "synmory.readiness-gate.v1",
+  "scratch_root": "C:\\Users\\User\\AppData\\Local\\Temp\\synmory-readiness-gate"
+}

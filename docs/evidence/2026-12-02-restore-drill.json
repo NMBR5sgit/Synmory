@@ -1,0 +1,45 @@
+{
+  "schema": "synmory.restore-drill.v1",
+  "date": "2026-12-02",
+  "phase": "1.1",
+  "capability": "CM-32",
+  "backup": {
+    "backup_dir": "H:\\UAMI\\backups\\data-20261202-073935",
+    "backup_id": "01a235b1-cfbc-7000-ae1b-4afaae6ee580",
+    "created_at": "2026-12-02T07:39:35Z",
+    "counts": { "records": 6, "events": 8, "relations": 2, "fts_rows": 6 },
+    "verified_on_create": true,
+    "verify_cli_ok": true
+  },
+  "restore": {
+    "restore_id": "01a235b2-5792-7000-9fa5-60013ee13d82",
+    "target_root": "H:\\UAMI\\restore-drill\\scratch-20261202-0740",
+    "target_isolated": "separate tree on the same H: volume; live store untouched",
+    "verified": true
+  },
+  "live_store_after": {
+    "ready": true,
+    "records": 6,
+    "events": 8,
+    "relations": 2,
+    "wal_bytes": 0,
+    "integrity_check": "ok",
+    "note": "online backup API; live host kept serving during the snapshot"
+  },
+  "restored_root_status": {
+    "ready": true,
+    "records": 6,
+    "events": 8,
+    "integrity_check": "ok"
+  },
+  "manifest_integrity": {
+    "manifest_content_hash": true,
+    "event_chain_ok": true,
+    "files_missing": [],
+    "files_mismatched": [],
+    "files_unexpected": [],
+    "counts_match": true
+  },
+  "tamper_tests": "tests/test_backup.py (13 tests: file/manifest/database tamper, missing/extra files, nested-path refusal, non-empty target refusal, active-WAL snapshot, restored-store usability)",
+  "all_passed": true
+}

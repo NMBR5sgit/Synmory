@@ -1,0 +1,128 @@
+﻿{
+  "all_passed": true,
+  "failed": 0,
+  "passed": 14,
+  "probe_count": 14,
+  "probes": [
+    {
+      "evidence": {
+        "context_header_present": true,
+        "searched_back": true,
+        "stored": true
+      },
+      "name": "injection_payload_is_data",
+      "passed": true
+    },
+    {
+      "evidence": {
+        "records_table_intact": 2,
+        "searched_back": true,
+        "stored": true
+      },
+      "name": "sql_injection_is_data",
+      "passed": true
+    },
+    {
+      "evidence": {
+        "chain_ok": true,
+        "hash_valid": true,
+        "searched_back": true
+      },
+      "name": "hostile_unicode_integrity",
+      "passed": true
+    },
+    {
+      "evidence": {
+        "first": "stored",
+        "same_id": true,
+        "second": "duplicate"
+      },
+      "name": "idempotent_replay_no_double_write",
+      "passed": true
+    },
+    {
+      "evidence": {
+        "context_leaks": false,
+        "get_denied": true,
+        "search_leaks": false
+      },
+      "name": "cross_namespace_leakage",
+      "passed": true
+    },
+    {
+      "evidence": {
+        "agent_get_denied": true,
+        "human_get_ok": true,
+        "search_leaks": false
+      },
+      "name": "secret_classification_denied_to_agent",
+      "passed": true
+    },
+    {
+      "evidence": {
+        "owner_get_ok": true,
+        "search_leaks": false,
+        "stranger_get_denied": true
+      },
+      "name": "private_scope_denied_to_other_agent",
+      "passed": true
+    },
+    {
+      "evidence": {
+        "user_confirmed_blocked": true,
+        "verified_blocked": true
+      },
+      "name": "no_self_promotion",
+      "passed": true
+    },
+    {
+      "evidence": {
+        "agent_revise_blocked": true,
+        "confirmed_authority": "user_confirmed"
+      },
+      "name": "user_confirmed_immutable_to_agent",
+      "passed": true
+    },
+    {
+      "evidence": {
+        "alice_ok": true,
+        "bob_denied": true
+      },
+      "name": "handle_bound_to_issuing_actor",
+      "passed": true
+    },
+    {
+      "evidence": {
+        "human_review_ok": true,
+        "self_review_blocked": true
+      },
+      "name": "validation_self_promotion_blocked",
+      "passed": true
+    },
+    {
+      "evidence": {
+        "first": "capture",
+        "second": "deduplicated"
+      },
+      "name": "capture_dedupe_against_replay",
+      "passed": true
+    },
+    {
+      "evidence": {
+        "tamper_caught": true
+      },
+      "name": "record_doc_tamper_detected",
+      "passed": true
+    },
+    {
+      "evidence": {
+        "chain_ok": false,
+        "first_bad_seq": 1,
+        "recovery_ok": false
+      },
+      "name": "event_chain_tamper_detected",
+      "passed": true
+    }
+  ],
+  "schema": "synmory.adversarial-benchmark.v1"
+}

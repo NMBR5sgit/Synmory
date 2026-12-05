@@ -13,8 +13,8 @@ import sys
 import textwrap
 from pathlib import Path
 
-from uami.core import MemoryCore
-from uami.identity import agent_actor
+from synmory.core import MemoryCore
+from synmory.identity import agent_actor
 
 REPO = Path(__file__).resolve().parents[1]
 SRC = REPO / "src"
@@ -35,8 +35,8 @@ def _run(script: str) -> subprocess.CompletedProcess:
 def test_acknowledged_write_survives_process_kill(tmp_path: Path) -> None:
     data = tmp_path / "data"
     script = f"""
-        from uami.core import MemoryCore
-        from uami.identity import agent_actor
+        from synmory.core import MemoryCore
+        from synmory.identity import agent_actor
         core = MemoryCore.open(r"{data}")
         result = core.retain(
             agent_actor("agent:crash"),
@@ -65,7 +65,7 @@ def test_acknowledged_write_survives_process_kill(tmp_path: Path) -> None:
 def test_uncommitted_write_is_rolled_back(tmp_path: Path) -> None:
     data = tmp_path / "data"
     script = f"""
-        from uami.core import MemoryCore
+        from synmory.core import MemoryCore
         core = MemoryCore.open(r"{data}")
         conn = core.store.conn
         conn.execute("BEGIN IMMEDIATE")

@@ -8,7 +8,7 @@ Status: `open` / `mitigated` / `accepted` / `closed`.
 | R-01 | Data loss | Abrupt power loss loses acknowledged writes | medium | high | WAL + `synchronous=FULL`, explicit durability point, crash tests | 1 | open |
 | R-02 | Storage | WAL database placed on network/synced filesystem | medium | high | Detect filesystem class; refuse unsupported paths | 1 | open |
 | R-03 | Storage | WAL growth or long readers block checkpoints | medium | medium | Checkpoint policy, busy timeout, monitor WAL size | 1 | open |
-| R-04 | Migration | Schema migration corrupts or drops history | medium | high | Copy → verify → switch → retain old copy | 1 | open |
+| R-04 | Migration | Schema migration corrupts or drops history | medium | high | Copy → verify → switch → retain old copy; idempotent + concurrent-safe migrate() (marker re-read under write lock, skip existing ADD COLUMN, heal marker-less DDL), atomic pre-upgrade backup dir, WAL-switch retry (2026-12-03, CM-41 soak evidence + 799-test regression); CM-41 re-run soak PASSED 2026-12-04 (24.0 h, 0 errors, 23/23 bursts clean) | 1 | verified |
 | R-05 | Backup | Backup never restore-tested | high | high | Scheduled backup + restore drill gate | 1 | open |
 | R-06 | Sync | Queued writes lost on client restart/power loss | medium | high | Durable outbox, fsync before ack, quarantine corrupt tail | 2 | open |
 | R-07 | Sync | Duplicate memories from retries | medium | medium | Operation IDs + idempotency keys | 2 | open |
@@ -17,7 +17,7 @@ Status: `open` / `mitigated` / `accepted` / `closed`.
 | R-10 | Security | Cross-scope leakage via search/graph/summaries/counts | medium | high | Authorization at core for every derived output | 1 | open |
 | R-11 | Security | Agent self-promotion to `user_confirmed` | medium | high | Human-only confirmation event enforced in core | 1 | open |
 | R-12 | Security | Credentials in logs or memory payloads | medium | high | Redaction before retention; secret scanning | 1 | open |
-| R-13 | Adapter | Claimed auto-start that does not exist | high | medium | Real agent restart per framework; document fallbacks | 1/5 | open |
+| R-13 | Adapter | Claimed auto-start that does not exist | high | medium | Real restarts run 2026-12-01 (OpenCode/Hermes/Claude/Kiro); Codex session blocked by credits, tracked as R-36 | 1/5 | mitigated |
 | R-14 | Adapter | Framework upgrade breaks adapter | medium | medium | Versioned adapter contract + conformance tests | 5 | open |
 | R-15 | Retrieval | Poor recall/precision on real queries | medium | medium | Benchmark before tuning; progressive tiers | 4 | open |
 | R-16 | Retrieval | Embedding cost without measured gain | medium | medium | Optional, selective; no default embeddings | 4 | open |
@@ -39,4 +39,7 @@ Status: `open` / `mitigated` / `accepted` / `closed`.
 | R-32 | Performance | Context request hangs without explicit degradation | low | medium | 2 s hard deadline → `degraded_timeout` | 1.0 | open |
 | R-33 | Security | Retrieved `retrieval_reason` leaks restricted metadata | medium | high | Permission-safe reason object; no restricted terms/paths | 1.0 | open |
 | R-34 | Security | Expansion handle used as authorization bypass | low | high | Handles scoped to identity + authz context, time-bounded | 1.0 | open |
-| R-35 | Release | Phase 1.0 falsification evidence skipped under schedule pressure | medium | high | Gate blocks Phase 1.1; owner sign-off | 1.0 | open |
+| R-35 | Release | Phase 1.0 falsification evidence skipped under schedule pressure | medium | high | Gate blocks Phase 1.1; owner sign-off — accepted with executed evidence 2026-12-01 | 1.0 | closed |
+| R-36 | Adapter | Codex interactive session unverified — owner has no Codex credits; config is verified and enabled | low | medium | Owner accepted Phase 1.0 with Codex as config-verified only; re-verify from a real Codex session when credits are available | 1.0 | accepted |
+| R-37 | Migration | Concurrent first opens race a pending migration (duplicate-column crash, backup dir collision) | high | medium | Idempotent migrate() (marker re-read under write lock, skip existing ADD COLUMN, heal marker-less DDL); atomic pre-upgrade backup dir; WAL-switch + backup retry (SQLite 3.50.4 busy-handler gaps measured); 3 regression tests; CM-41 re-run soak PASSED as proof (2026-12-04, 24.0 h clean) | 1.1 | verified |
+| R-38 | Acceptance | External host reboot (OS update) kills a long acceptance run mid-soak | medium | medium | Guardian auto-relaunch (5-min poll, 3-strike anomaly backoff, 30 h deadline, log H:\UAMI\soak-guardian-r2.log) + Startup-folder bat at user logon; scheduled-task registration needs admin (unavailable — accepted limitation); session evidence retained in telemetry. Materialized 2026-12-03: session 1 died at 4h08m on host reboot; owner cumulative-time rule applied (4h08m credited, no full 24 h re-run); guardian + Startup bat stood by; CM-41 PASSED 2026-12-04 with 28h08m cumulative active soak | 1.1 | verified |

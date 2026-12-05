@@ -1,0 +1,89 @@
+{
+  "measured": true,
+  "bench": "full",
+  "iterations": 40,
+  "corpus": {
+    "size": 300,
+    "record_types": {
+      "semantic": 100,
+      "procedure": 100,
+      "episodic": 100
+    },
+    "build_retain": {
+      "p50_ms": 26.824,
+      "p95_ms": 57.92,
+      "p99_ms": 76.712,
+      "max_ms": 117.841,
+      "count": 300,
+      "throughput_ops_per_s": 33.038
+    },
+    "live_records_after": 340,
+    "relation_rows_after": 40
+  },
+  "operations": {
+    "retain": {
+      "p50_ms": 30.134,
+      "p95_ms": 55.026,
+      "p99_ms": 77.126,
+      "max_ms": 77.126,
+      "count": 40,
+      "throughput_ops_per_s": 32.011
+    },
+    "search": {
+      "p50_ms": 110.516,
+      "p95_ms": 186.213,
+      "p99_ms": 221.761,
+      "max_ms": 221.761,
+      "count": 40,
+      "throughput_ops_per_s": 8.61
+    },
+    "context": {
+      "p50_ms": 238.13,
+      "p95_ms": 374.087,
+      "p99_ms": 457.159,
+      "max_ms": 457.159,
+      "count": 40,
+      "throughput_ops_per_s": 3.924
+    },
+    "get": {
+      "p50_ms": 5.434,
+      "p95_ms": 18.491,
+      "p99_ms": 41.475,
+      "max_ms": 41.475,
+      "count": 40,
+      "throughput_ops_per_s": 122.429
+    },
+    "history": {
+      "p50_ms": 0.029,
+      "p95_ms": 0.032,
+      "p99_ms": 0.105,
+      "max_ms": 0.105,
+      "count": 40,
+      "throughput_ops_per_s": 31411.968
+    },
+    "relate": {
+      "p50_ms": 13.546,
+      "p95_ms": 22.314,
+      "p99_ms": 28.704,
+      "max_ms": 28.704,
+      "count": 40,
+      "throughput_ops_per_s": 64.612
+    },
+    "revise": {
+      "p50_ms": 26.71,
+      "p95_ms": 48.814,
+      "p99_ms": 105.711,
+      "max_ms": 105.711,
+      "count": 40,
+      "throughput_ops_per_s": 34.965
+    }
+  },
+  "profile": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python": "3.13.15",
+    "sqlite": "3.50.4",
+    "data_dir": "H:\\UAMI\\bench-p71\\bench\\full",
+    "journal_mode": "wal"
+  },
+  "notes": "All values measured on this store during this run. Per-operation batches are sequential; no interleaving. Targets are advisory on this volume per ADR-0004 (external USB drive)."
+}

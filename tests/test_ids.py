@@ -4,7 +4,7 @@ import uuid
 
 import pytest
 
-from uami import ids
+from synmory import ids
 
 
 def test_uuid7_version_and_variant() -> None:

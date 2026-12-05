@@ -3,14 +3,14 @@ from __future__ import annotations
 import pytest
 
 from conftest import procedure_payload
-from uami.errors import (
+from synmory.errors import (
     AuthorizationError,
     AuthorityError,
     ConflictError,
     NotFound,
     SchemaError,
 )
-from uami.identity import Actor, agent_actor, human_actor
+from synmory.identity import Actor, agent_actor, human_actor
 
 
 def test_retain_and_get(core, agent_a) -> None:

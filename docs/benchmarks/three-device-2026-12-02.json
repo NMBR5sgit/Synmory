@@ -1,0 +1,282 @@
+{
+  "bench": "full-loaded-3device",
+  "date": "2026-12-02",
+  "method": "A consistent online backup of the live store H:\\UAMI\\data was created (synmory backup create, verified) and restored into three fresh data roots on three different physical devices. All three restored databases are byte-identical (SHA-256 21A0F0478448BCD8D1EE05243C943CBB0DB6BA3E15D29D994CC52888516C06B8). Each root was then benchmarked with `synmory bench --full --loaded --iterations 40`, run sequentially. Read operations target existing live records; write operations land on fresh bench-namespace records so the pre-existing data is never mutated.",
+  "identical_data": {
+    "live_records_before": 39,
+    "readable_records": 39,
+    "search_query": "applied uami restart procedure",
+    "database_sha256": "21A0F0478448BCD8D1EE05243C943CBB0DB6BA3E15D29D994CC52888516C06B8",
+    "backup_dir": "H:\\UAMI\\bench-p71-identical-backup\\data-20261202-190608"
+  },
+  "runs": {
+    "hdd-sata-12tb": {
+      "device": {
+        "volume": "H:",
+        "path": "H:\\UAMI\\bench-p71-identical\\hdd-sata-12tb",
+        "model": "HPE MB012000JWDFD HPD4",
+        "capacity_tb": 12,
+        "bus": "SATA (IDE/ATA)",
+        "media_type": "HDD (spinning)",
+        "interface": "internal"
+      },
+      "result": {
+        "measured": true,
+        "bench": "full-loaded",
+        "iterations": 40,
+        "store": {
+          "live_records_before": 39,
+          "readable_records": 39,
+          "search_query": "applied uami restart procedure",
+          "live_records_after": 159,
+          "relation_rows_after": 69
+        },
+        "operations": {
+          "retain": {
+            "p50_ms": 17.552,
+            "p95_ms": 34.499,
+            "p99_ms": 40.503,
+            "max_ms": 40.503,
+            "count": 40,
+            "throughput_ops_per_s": 46.892
+          },
+          "search": {
+            "p50_ms": 92.4,
+            "p95_ms": 162.14,
+            "p99_ms": 266.993,
+            "max_ms": 266.993,
+            "count": 40,
+            "throughput_ops_per_s": 9.638
+          },
+          "context": {
+            "p50_ms": 346.189,
+            "p95_ms": 437.818,
+            "p99_ms": 462.716,
+            "max_ms": 462.716,
+            "count": 40,
+            "throughput_ops_per_s": 3.095
+          },
+          "get": {
+            "p50_ms": 8.875,
+            "p95_ms": 30.288,
+            "p99_ms": 42.083,
+            "max_ms": 42.083,
+            "count": 40,
+            "throughput_ops_per_s": 84.977
+          },
+          "history": {
+            "p50_ms": 0.028,
+            "p95_ms": 0.096,
+            "p99_ms": 0.3,
+            "max_ms": 0.3,
+            "count": 40,
+            "throughput_ops_per_s": 23073.374
+          },
+          "relate": {
+            "p50_ms": 11.673,
+            "p95_ms": 24.529,
+            "p99_ms": 52.129,
+            "max_ms": 52.129,
+            "count": 40,
+            "throughput_ops_per_s": 78.207
+          },
+          "revise": {
+            "p50_ms": 15.949,
+            "p95_ms": 36.687,
+            "p99_ms": 95.501,
+            "max_ms": 95.501,
+            "count": 40,
+            "throughput_ops_per_s": 48.555
+          }
+        },
+        "profile": {
+          "platform": "Windows-11-10.0.26300-SP0",
+          "python": "3.13.15",
+          "sqlite": "3.50.4",
+          "data_dir": "H:\\UAMI\\bench-p71-identical\\hdd-sata-12tb",
+          "journal_mode": "wal"
+        },
+        "notes": "All values measured on this pre-populated store during this run. Read operations target existing live records; write operations (retain/relate/revise) land on fresh records in the bench namespace so pre-existing data is never mutated. Identical-data comparisons across storage devices use this mode."
+      }
+    },
+    "nvme": {
+      "device": {
+        "volume": "F:",
+        "path": "F:\\Synmory_Benchmark_NVME",
+        "model": "GGM",
+        "capacity_tb": 2,
+        "bus": "NVMe (SCSI)",
+        "media_type": "SSD",
+        "interface": "internal"
+      },
+      "result": {
+        "measured": true,
+        "bench": "full-loaded",
+        "iterations": 40,
+        "store": {
+          "live_records_before": 39,
+          "readable_records": 39,
+          "search_query": "applied uami restart procedure",
+          "live_records_after": 159,
+          "relation_rows_after": 69
+        },
+        "operations": {
+          "retain": {
+            "p50_ms": 4.999,
+            "p95_ms": 5.015,
+            "p99_ms": 5.971,
+            "max_ms": 5.971,
+            "count": 40,
+            "throughput_ops_per_s": 199.038
+          },
+          "search": {
+            "p50_ms": 23.928,
+            "p95_ms": 25.138,
+            "p99_ms": 30.139,
+            "max_ms": 30.139,
+            "count": 40,
+            "throughput_ops_per_s": 41.66
+          },
+          "context": {
+            "p50_ms": 55.103,
+            "p95_ms": 59.908,
+            "p99_ms": 60.949,
+            "max_ms": 60.949,
+            "count": 40,
+            "throughput_ops_per_s": 17.864
+          },
+          "get": {
+            "p50_ms": 1.96,
+            "p95_ms": 2.596,
+            "p99_ms": 3.039,
+            "max_ms": 3.039,
+            "count": 40,
+            "throughput_ops_per_s": 484.402
+          },
+          "history": {
+            "p50_ms": 0.029,
+            "p95_ms": 0.075,
+            "p99_ms": 0.212,
+            "max_ms": 0.212,
+            "count": 40,
+            "throughput_ops_per_s": 23998.08
+          },
+          "relate": {
+            "p50_ms": 1.966,
+            "p95_ms": 2.225,
+            "p99_ms": 3.003,
+            "max_ms": 3.003,
+            "count": 40,
+            "throughput_ops_per_s": 486.815
+          },
+          "revise": {
+            "p50_ms": 5.948,
+            "p95_ms": 7.652,
+            "p99_ms": 31.538,
+            "max_ms": 31.538,
+            "count": 40,
+            "throughput_ops_per_s": 148.258
+          }
+        },
+        "profile": {
+          "platform": "Windows-11-10.0.26300-SP0",
+          "python": "3.13.15",
+          "sqlite": "3.50.4",
+          "data_dir": "F:\\Synmory_Benchmark_NVME",
+          "journal_mode": "wal"
+        },
+        "notes": "All values measured on this pre-populated store during this run. Read operations target existing live records; write operations (retain/relate/revise) land on fresh records in the bench namespace so pre-existing data is never mutated. Identical-data comparisons across storage devices use this mode."
+      }
+    },
+    "sata-ssd": {
+      "device": {
+        "volume": "D:",
+        "path": "D:\\Synmory_Benchmark_SATA_SSD",
+        "model": "Samsung SSD 850 EVO 2TB",
+        "capacity_tb": 2,
+        "bus": "SATA (IDE/ATA)",
+        "media_type": "SSD",
+        "interface": "internal"
+      },
+      "result": {
+        "measured": true,
+        "bench": "full-loaded",
+        "iterations": 40,
+        "store": {
+          "live_records_before": 39,
+          "readable_records": 39,
+          "search_query": "applied uami restart procedure",
+          "live_records_after": 159,
+          "relation_rows_after": 69
+        },
+        "operations": {
+          "retain": {
+            "p50_ms": 3.176,
+            "p95_ms": 3.538,
+            "p99_ms": 3.644,
+            "max_ms": 3.644,
+            "count": 40,
+            "throughput_ops_per_s": 311.083
+          },
+          "search": {
+            "p50_ms": 14.629,
+            "p95_ms": 18.529,
+            "p99_ms": 20.58,
+            "max_ms": 20.58,
+            "count": 40,
+            "throughput_ops_per_s": 65.045
+          },
+          "context": {
+            "p50_ms": 33.936,
+            "p95_ms": 51.578,
+            "p99_ms": 54.676,
+            "max_ms": 54.676,
+            "count": 40,
+            "throughput_ops_per_s": 27.159
+          },
+          "get": {
+            "p50_ms": 1.171,
+            "p95_ms": 1.488,
+            "p99_ms": 3.85,
+            "max_ms": 3.85,
+            "count": 40,
+            "throughput_ops_per_s": 785.978
+          },
+          "history": {
+            "p50_ms": 0.032,
+            "p95_ms": 0.075,
+            "p99_ms": 0.232,
+            "max_ms": 0.232,
+            "count": 40,
+            "throughput_ops_per_s": 22240.757
+          },
+          "relate": {
+            "p50_ms": 1.297,
+            "p95_ms": 1.472,
+            "p99_ms": 1.806,
+            "max_ms": 1.806,
+            "count": 40,
+            "throughput_ops_per_s": 746.972
+          },
+          "revise": {
+            "p50_ms": 5.129,
+            "p95_ms": 7.316,
+            "p99_ms": 42.325,
+            "max_ms": 42.325,
+            "count": 40,
+            "throughput_ops_per_s": 154.044
+          }
+        },
+        "profile": {
+          "platform": "Windows-11-10.0.26300-SP0",
+          "python": "3.13.15",
+          "sqlite": "3.50.4",
+          "data_dir": "D:\\Synmory_Benchmark_SATA_SSD",
+          "journal_mode": "wal"
+        },
+        "notes": "All values measured on this pre-populated store during this run. Read operations target existing live records; write operations (retain/relate/revise) land on fresh records in the bench namespace so pre-existing data is never mutated. Identical-data comparisons across storage devices use this mode."
+      }
+    }
+  },
+  "notes": "Phase 7 P7-1 publication. Device identities verified via Win32_DiskDrive/Win32_LogicalDisk on 2026-12-02. This comparison replaces the single-device characterization in full-2026-12-02.json for cross-device purposes; the ADR-0004 drive-identity error is corrected by the ADR-0004 amendment of 2026-12-02."
+}

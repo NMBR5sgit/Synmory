@@ -1,5 +1,5 @@
 {
-  "$id": "https://schemas.uami.dev/uami/record-envelope/1.0.0.json",
+  "$id": "https://schemas.synmory.dev/synmory/record-envelope/1.0.0.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": true,
   "properties": {
@@ -441,6 +441,6 @@
     "retention",
     "security"
   ],
-  "title": "UAMI record envelope",
+  "title": "Synmory record envelope",
   "type": "object"
 }
