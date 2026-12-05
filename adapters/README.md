@@ -6,18 +6,24 @@ the Synmory server (MCP server name `synmory`) as a child process.
 ## Generate a descriptor
 
 ```powershell
-python -m synmory agent-bootstrap `
+python -m synmory install-agent `
   --framework opencode `
-  --data-dir "<data-root>" `
   --agent-id "agent:opencode" `
   --namespaces shared `
   --write adapters/opencode/synmory.json
 ```
 
+`install-agent` is the non-interactive agent install: it reads the engine's
+machine registration record to find the shared store (no `--data-dir` needed,
+never prompts) and records what it discovered in the descriptor's `engine`
+block. `agent-bootstrap --data-dir <dir>` remains available as an explicit
+override.
+
 Supported framework labels: `opencode`, `hermes`, `claude`, `codex`, `kiro`,
-`generic`. The label only changes the emitted hints; the server descriptor is
-the same. Each descriptor also carries a `client_hint` with the target config
-path and a ready-to-merge fragment (JSON), TOML block, or management command.
+`cursor`, `gemini`, `windsurf`, `cline`, `zed`, `generic`. The label only
+changes the emitted hints; the server descriptor is the same. Each descriptor
+also carries a `client_hint` with the target config path and a ready-to-merge
+fragment (JSON), TOML block, or management command.
 
 ## Descriptor shape
 
@@ -46,9 +52,9 @@ path and a ready-to-merge fragment (JSON), TOML block, or management command.
 
 ## Verification status (honest)
 
-All configs below point at this machine's venv and data root. They were
-backed up before editing to
-`<root>\backups\client-configs\20261201-110833`.
+All configs below point at one machine's venv and data root. They were backed
+up before editing to a timestamped directory under that machine's backup
+root.
 
 | Framework | Config location | Configured | Connection/restart evidence |
 |---|---|---|---|
@@ -66,8 +72,7 @@ is recorded in `PROGRESS.md`.
 ## Apply a descriptor
 
 ```powershell
-python -m synmory agent-bootstrap --framework <label> `
-  --data-dir "<data-root>" --agent-id "agent:<label>"
+python -m synmory install-agent --framework <label> --agent-id "agent:<label>"
 ```
 
 - **OpenCode / Kiro**: merge `client_hint.merge` into the JSON file at
