@@ -41,44 +41,58 @@ blocked until the owner records the remaining acceptance decision.
 
 ## Evidence
 
-- `python -m pytest` → **99 passed**
+- `python -m pytest` → **811 passed**
 - `python scripts/acceptance/post_reboot_check.py` → **all 13 checks passed**
   after a real reboot; SYSTEM host started at boot
 - `python scripts/acceptance/readiness_gate.py` → `"all_passed": true`
   (7/7 checks; failed recovery keeps `ready: false` and refuses writes)
 - `python -m synmory demo --data-dir <root>` → agent A stores a procedure,
   agent B retrieves and applies it, `"passed": true` (19/19 checks; also run
-  against the real `H:\UAMI\data` root)
+  against a real machine-registered store)
 - `python -m synmory bench --iterations 100` → retain p95 **5.054 ms**,
   context p95 **24.976 ms** (targets 50 ms / 300 ms)
 
 Details: `PROGRESS.md`, `docs/benchmarks.md`, `docs/phase-0/test-plan.md`.
 
-## Quick start (Windows, local only)
+## Quick start (Windows, Linux, macOS — local only)
+
+**Stage 1 — Engine (human, guided).** The installer asks for the data
+directory; there is no default:
 
 ```powershell
+# Windows
 py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e .
+.\.venv\Scripts\python.exe -m synmory install-engine
+```
 
-# The installer asks for the data directory. There is no default.
-.\.venv\Scripts\python.exe -m synmory init
+```sh
+# Linux / macOS
+python3 -m venv .venv
+.venv/bin/pip install -e .
+.venv/bin/python -m synmory install-engine
+```
 
-.\.venv\Scripts\python.exe -m synmory status --data-dir "H:\UAMI\data"
-.\.venv\Scripts\python.exe -m synmory demo   --data-dir "H:\UAMI\data"
+**Stage 2 — Agent plugin (non-interactive).** Reads the engine's registration
+record to find the shared store, then emits this framework's MCP descriptor:
 
-# Emit an MCP stdio descriptor for a client.
-.\.venv\Scripts\python.exe -m synmory agent-bootstrap --framework opencode `
-  --data-dir "H:\UAMI\data" --agent-id "agent:opencode"
+```sh
+python -m synmory status
+python -m synmory demo
+python -m synmory install-agent --framework opencode --agent-id "agent:opencode"
 ```
 
 Supported framework labels: `opencode`, `hermes`, `claude`, `codex`, `kiro`,
-`generic`. Each emits the same server descriptor plus a client-specific
-config hint (JSON fragment, TOML block, or management command). See
-`adapters/README.md`.
+`cursor`, `gemini`, `windsurf`, `cline`, `zed`, `generic`. Each emits the same
+server descriptor plus a client-specific config hint (JSON fragment, TOML
+block, or management command). See `adapters/README.md` and `docs/install.md`
+(two-tier install, registration record, supervisor setup for all three
+platforms).
 
-Application code and persistent data are separate. This machine's data root
-is `H:\UAMI\data`, and every installer must prompt its user for a directory
-instead of assuming one (ADR-0003).
+Application code and persistent data are separate. There is one shared store
+per machine: the engine install registers its data directory on the machine,
+and every agent install reads that registration instead of assuming a
+directory (ADR-0003).
 
 ## Layout
 

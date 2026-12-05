@@ -1,8 +1,10 @@
 """Command line interface.
 
-``synmory init`` is the installation entry point and deliberately asks for the
-persistent data directory when it is not supplied. There is no hidden default
-and no fallback store (ADR-0003).
+``synmory install-engine`` (human, guided) is the engine installation entry
+point and deliberately asks for the persistent data directory when it is not
+supplied. ``synmory install-agent`` (non-interactive) installs one agent's
+plugin against the shared store found via the engine registration record.
+There is no hidden default and no fallback store (ADR-0003).
 """
 
 from __future__ import annotations
@@ -32,6 +34,13 @@ from .providers import (
     load_providers,
     save_providers,
 )
+from .registration import (
+    discover,
+    read_registration,
+    register,
+    registration_path,
+    unregister,
+)
 from .schema import RECORD_SCHEMA, RECORD_TYPES, SCHEMA_VERSION
 from .service import HeartbeatHost, open_service
 from .storage import Store
@@ -56,9 +65,14 @@ def _data_dir(args: argparse.Namespace, *, prompt: bool = False) -> Path:
     value = getattr(args, "data_dir", None) or os.environ.get("SYNMORY_DATA_DIR")
     if not value:
         if not prompt:
+            discovered = discover()
+            if discovered is not None:
+                return discovered
             raise SynmoryError(
-                "SYNMORY_DATA_DIR is not configured; pass --data-dir or set the "
-                "environment variable"
+                "SYNMORY_DATA_DIR is not configured and no Synmory engine is "
+                "registered on this machine; pass --data-dir, set the "
+                "environment variable, or install the engine first "
+                "('synmory install-engine')."
             )
         value = _prompt_for_data_dir()
     if prompt:
@@ -73,7 +87,7 @@ def _emit(value: Any) -> None:
 # --- commands --------------------------------------------------------------
 
 
-def cmd_init(args: argparse.Namespace) -> int:
+def _install_engine(args: argparse.Namespace) -> dict[str, Any]:
     root = _data_dir(args, prompt=True)
     ensure_layout(root)
     config_path = root / "config" / "synmory.json"
@@ -100,17 +114,77 @@ def cmd_init(args: argparse.Namespace) -> int:
         health = core.status()
     finally:
         core.close()
+    reg_path = register(root, installation_id=config["installation_id"])
+    return {
+        "status": "initialized",
+        "data_dir": str(root),
+        "config": str(config_path),
+        "registration": str(reg_path),
+        "migrations_applied": core.store.applied_migrations,
+        "ready": health["ready"],
+        "storage": data_dir_info(root),
+    }
+
+
+def _engine_next_steps(data_dir: str) -> dict[str, Any]:
+    if sys.platform == "win32":
+        return {
+            "supervisor": "windows-scheduled-task",
+            "install": (
+                "Run in an elevated PowerShell, at the machine, as the owner:\n"
+                "  powershell -NoProfile -ExecutionPolicy Bypass -File "
+                "scripts\\service\\install-startup-task.ps1 "
+                f'-DataDir "{data_dir}" -ConfirmMachineChange'
+            ),
+            "verify": (
+                "Reboot, then 'synmory status' (no --data-dir needed) and "
+                f'check "{data_dir}\\diagnostics\\host.json" for ONLINE_READY.'
+            ),
+        }
+    if sys.platform == "darwin":
+        return {
+            "supervisor": "launchd",
+            "install": (
+                "Write ~/Library/LaunchAgents/io.synmory.host.plist (template in "
+                "docs/install.md), then: "
+                "launchctl load ~/Library/LaunchAgents/io.synmory.host.plist"
+            ),
+            "verify": (
+                "launchctl print gui/$(id -u)/io.synmory.host and 'synmory status'"
+            ),
+        }
+    return {
+        "supervisor": "systemd",
+        "install": (
+            "Write /etc/systemd/system/synmory.service (template in docs/install.md), "
+            "then: systemctl daemon-reload && systemctl enable --now synmory"
+        ),
+        "verify": "systemctl status synmory and 'synmory status'",
+    }
+
+
+def cmd_init(args: argparse.Namespace) -> int:
+    result = _install_engine(args)
+    _emit(result)
+    return 0 if result["ready"] else 1
+
+
+def cmd_install_engine(args: argparse.Namespace) -> int:
+    result = _install_engine(args)
+    result["next_steps"] = _engine_next_steps(result["data_dir"])
+    _emit(result)
+    return 0 if result["ready"] else 1
+
+
+def cmd_unregister(args: argparse.Namespace) -> int:
+    removed = unregister()
     _emit(
         {
-            "status": "initialized",
-            "data_dir": str(root),
-            "config": str(config_path),
-            "migrations_applied": core.store.applied_migrations,
-            "ready": health["ready"],
-            "storage": data_dir_info(root),
+            "removed": removed,
+            "registration_file": str(registration_path()),
         }
     )
-    return 0 if health["ready"] else 1
+    return 0
 
 
 def cmd_status(args: argparse.Namespace) -> int:
@@ -338,6 +412,44 @@ def cmd_agent_bootstrap(args: argparse.Namespace) -> int:
             json.dumps(descriptor, indent=2, sort_keys=True), encoding="utf-8"
         )
         print(f"wrote adapter descriptor: {target}", file=sys.stderr)
+    return 0
+
+
+def cmd_install_agent(args: argparse.Namespace) -> int:
+    """Agent plugin install (non-interactive).
+
+    Discovers the shared data directory from the engine registration record
+    (or an explicit --data-dir override). Never prompts and never selects a
+    storage location: with no engine registered this command fails with the
+    engine-install instructions instead.
+    """
+    root = _data_dir(args)
+    if not (root / "config" / "synmory.json").exists():
+        raise SynmoryError(
+            f"no Synmory store found at {root}; the engine appears to have been "
+            "removed or the store moved. Re-run 'synmory install-engine' with "
+            "the store present, or pass --data-dir explicitly."
+        )
+    descriptor = adapter_descriptor(
+        args.framework,
+        root,
+        agent_id=args.agent_id,
+        namespaces=args.namespaces,
+    )
+    descriptor["engine"] = {
+        "discovered": True,
+        "data_dir": str(root),
+        "registration_file": str(registration_path()),
+        "registration": read_registration(),
+    }
+    _emit(descriptor)
+    if args.write:
+        target = Path(args.write)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(
+            json.dumps(descriptor, indent=2, sort_keys=True), encoding="utf-8"
+        )
+        print(f"wrote plugin descriptor: {target}", file=sys.stderr)
     return 0
 
 
@@ -837,7 +949,29 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--data-dir", help="persistent Synmory data directory")
         return p
 
-    with_dir("init", "initialize a user-selected data directory")
+    with_dir(
+        "install-engine",
+        "guided engine install: the human selects storage, the store is created, "
+        "the engine is registered",
+    )
+    with_dir(
+        "init",
+        "initialize a user-selected data directory (engine install; kept for compatibility)",
+    )
+    sub.add_parser(
+        "unregister", help="remove the machine engine registration record"
+    )
+    inst_agent = with_dir(
+        "install-agent",
+        "agent plugin install (non-interactive): discover the engine and emit "
+        "this framework's MCP descriptor",
+    )
+    inst_agent.add_argument(
+        "--framework", choices=list(ADAPTER_FRAMEWORKS), default="generic"
+    )
+    inst_agent.add_argument("--agent-id", default="agent:local")
+    inst_agent.add_argument("--namespaces", default="shared")
+    inst_agent.add_argument("--write", help="write the descriptor to this path")
     with_dir("status", "report storage and recovery status")
     with_dir("doctor", "diagnose the local installation")
 
@@ -1308,6 +1442,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 _DISPATCH = {
     "init": cmd_init,
+    "install-engine": cmd_install_engine,
+    "install-agent": cmd_install_agent,
+    "unregister": cmd_unregister,
     "status": cmd_status,
     "doctor": cmd_doctor,
     "admin": cmd_admin,

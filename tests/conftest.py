@@ -20,6 +20,13 @@ from synmory.core import MemoryCore  # noqa: E402
 from synmory.identity import Actor, agent_actor, human_actor  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def _hermetic_engine_registration(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Isolate every test from a real machine-level engine registration record."""
+    monkeypatch.setenv("SYNMORY_REGISTRATION_DIR", str(tmp_path / "engine-reg"))
+    yield
+
+
 @pytest.fixture()
 def core(tmp_path: Path) -> MemoryCore:
     instance = MemoryCore.open(tmp_path / "data")
