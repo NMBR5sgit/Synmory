@@ -19,7 +19,7 @@ htmlcov/
 *.token
 
 # Local runtime data must never live in the repo.
-# Canonical data belongs under the user-selected UAMI_DATA_DIR.
+# Canonical data belongs under the user-selected SYNMORY_DATA_DIR.
 data/
 *.db
 *.db-wal

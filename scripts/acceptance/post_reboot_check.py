@@ -1,4 +1,4 @@
-"""Post-reboot acceptance checks for the UAMI host and client configs.
+"""Post-reboot acceptance checks for the Synmory host and client configs.
 
 Run after the machine restarts, before touching anything else:
 
@@ -6,7 +6,7 @@ Run after the machine restarts, before touching anything else:
 
 It verifies that the SYSTEM startup task produced a fresh heartbeat after the
 current boot, that the real data root is ready, and that every client config
-still points at UAMI. It writes ``docs/evidence/post-reboot.json``.
+still points at Synmory. It writes ``docs/evidence/post-reboot.json``.
 
 Client *restart* proof is not fully automatable: each client must be opened
 and call ``memory_status``. This script records the config/connection state
@@ -83,8 +83,8 @@ def task_state() -> dict[str, Any]:
             "powershell",
             "-NoProfile",
             "-Command",
-            "$t = Get-ScheduledTask -TaskName 'UAMI Memory Host' -ErrorAction Stop;"
-            "$i = Get-ScheduledTaskInfo -TaskName 'UAMI Memory Host';"
+            "$t = Get-ScheduledTask -TaskName 'Synmory Memory Host' -ErrorAction Stop;"
+            "$i = Get-ScheduledTaskInfo -TaskName 'Synmory Memory Host';"
             "[pscustomobject]@{state=$t.State;last_run=$i.LastRunTime;"
             "last_result=$i.LastTaskResult;principal=$t.Principal.UserId;"
             "logon=$t.Principal.LogonType;run_level=$t.Principal.RunLevel} "
@@ -113,17 +113,17 @@ def client_checks() -> dict[str, Any]:
     opencode_path = Path.home() / ".config" / "opencode" / "opencode.json"
     try:
         doc = json.loads(opencode_path.read_text(encoding="utf-8-sig"))
-        server = doc.get("mcp", {}).get("uami", {})
+        server = doc.get("mcp", {}).get("synmory", {})
         checks["opencode"] = {
             "config": str(opencode_path),
             "present": bool(server),
-            "agent": server.get("environment", {}).get("UAMI_AGENT_ID"),
+            "agent": server.get("environment", {}).get("SYNMORY_AGENT_ID"),
             "enabled": server.get("enabled"),
         }
     except Exception as exc:
         checks["opencode"] = {"config": str(opencode_path), "present": False, "error": str(exc)}
 
-    claude = run(["claude", "mcp", "get", "uami"], timeout=90)
+    claude = run(["claude", "mcp", "get", "synmory"], timeout=90)
     checks["claude"] = {
         "config": str(Path.home() / ".claude.json"),
         "connected": "Connected" in claude["stdout"],
@@ -134,8 +134,8 @@ def client_checks() -> dict[str, Any]:
     hermes = run(["hermes", "mcp", "list"], timeout=90)
     checks["hermes"] = {
         "config": str(Path.home() / "AppData" / "Local" / "hermes" / "config.yaml"),
-        "listed": "uami" in hermes["stdout"],
-        "enabled": "uami" in hermes["stdout"] and "enabled" in hermes["stdout"],
+        "listed": "synmory" in hermes["stdout"],
+        "enabled": "synmory" in hermes["stdout"] and "enabled" in hermes["stdout"],
         "output": hermes["stdout"][-1500:],
         "error": hermes["stderr"][-500:],
     }
@@ -144,7 +144,7 @@ def client_checks() -> dict[str, Any]:
         codex = run([str(CODEX), "mcp", "list", "--json"], timeout=90)
         try:
             servers = json.loads(codex["stdout"])
-            entry = next((item for item in servers if item.get("name") == "uami"), None)
+            entry = next((item for item in servers if item.get("name") == "synmory"), None)
             checks["codex"] = {
                 "config": str(Path.home() / ".codex" / "config.toml"),
                 "present": entry is not None,
@@ -162,11 +162,11 @@ def client_checks() -> dict[str, Any]:
     kiro_path = Path.home() / ".kiro" / "settings" / "mcp.json"
     try:
         doc = json.loads(kiro_path.read_text(encoding="utf-8-sig"))
-        server = doc.get("mcpServers", {}).get("uami", {})
+        server = doc.get("mcpServers", {}).get("synmory", {})
         checks["kiro"] = {
             "config": str(kiro_path),
             "present": bool(server),
-            "agent": server.get("env", {}).get("UAMI_AGENT_ID"),
+            "agent": server.get("env", {}).get("SYNMORY_AGENT_ID"),
             "disabled": server.get("disabled"),
         }
     except Exception as exc:
@@ -184,7 +184,7 @@ def main(argv: list[str] | None = None) -> int:
     started = parse_time(host.get("started_at"))
     heartbeat = parse_time(host.get("heartbeat_at"))
 
-    status = run([str(PYTHON), "-m", "uami", "status", "--data-dir", str(DATA)], timeout=120)
+    status = run([str(PYTHON), "-m", "synmory", "status", "--data-dir", str(DATA)], timeout=120)
     try:
         status_doc = json.loads(status["stdout"])
     except json.JSONDecodeError:
@@ -209,7 +209,7 @@ def main(argv: list[str] | None = None) -> int:
         "kiro_config_present": clients["kiro"].get("present") is True,
     }
     transcript = {
-        "schema": "uami.post-reboot.v1",
+        "schema": "synmory.post-reboot.v1",
         "checked_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         "boot_time": booted.isoformat() if booted else None,
         "host_health": {

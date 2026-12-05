@@ -5,10 +5,10 @@ from pathlib import Path
 
 import pytest
 
-from uami.canonical import content_hash
-from uami.errors import SchemaError, UnsupportedRequiredFeature, UnsupportedSchemaVersion
-from uami.ids import uuid7_str
-from uami.schema import (
+from synmory.canonical import content_hash
+from synmory.errors import SchemaError, UnsupportedRequiredFeature, UnsupportedSchemaVersion
+from synmory.ids import uuid7_str
+from synmory.schema import (
     RECORD_SCHEMA,
     SCHEMA_VERSION,
     MemoryRecord,
@@ -96,7 +96,7 @@ def test_unknown_relationship_type_is_preserved() -> None:
 
 def test_published_json_schema_matches_runtime() -> None:
     published = REPO / "schemas" / f"record-envelope-{SCHEMA_VERSION}.json"
-    assert published.exists(), "published JSON Schema is missing; run 'uami schema export'"
+    assert published.exists(), "published JSON Schema is missing; run 'synmory schema export'"
     assert json.loads(published.read_text(encoding="utf-8")) == RECORD_SCHEMA
     assert RECORD_SCHEMA["$schema"].endswith("2020-12/schema")
 

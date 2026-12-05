@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from uami.errors import NotReady
-from uami.outbox import Outbox
-from uami.service import (
+from synmory.errors import NotReady
+from synmory.outbox import Outbox
+from synmory.service import (
     ONLINE_READY,
     STATES,
     SYNC_BLOCKED_LOCAL_CORRUPTION,

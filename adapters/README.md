@@ -1,17 +1,17 @@
 # Adapters
 
 Phase 1.0 ships one transport: MCP over stdio. Each agent framework launches
-the UAMI server as a child process.
+the Synmory server (MCP server name `synmory`) as a child process.
 
 ## Generate a descriptor
 
 ```powershell
-python -m uami agent-bootstrap `
+python -m synmory agent-bootstrap `
   --framework opencode `
   --data-dir "<data-root>" `
   --agent-id "agent:opencode" `
   --namespaces shared `
-  --write adapters/opencode/uami.json
+  --write adapters/opencode/synmory.json
 ```
 
 Supported framework labels: `opencode`, `hermes`, `claude`, `codex`, `kiro`,
@@ -23,18 +23,18 @@ path and a ready-to-merge fragment (JSON), TOML block, or management command.
 
 ```json
 {
-  "schema": "uami.adapter.v1",
+  "schema": "synmory.adapter.v1",
   "client": "opencode",
   "server": {
-    "name": "uami",
+    "name": "synmory",
     "transport": "stdio",
-    "command": ["<python>", "-m", "uami", "serve", "--data-dir", "<root>"],
+    "command": ["<python>", "-m", "synmory", "serve", "--data-dir", "<root>"],
     "cwd": "<install dir>",
     "environment": {
-      "UAMI_DATA_DIR": "<root>",
-      "UAMI_AGENT_ID": "agent:opencode",
-      "UAMI_AGENT_FRAMEWORK": "opencode",
-      "UAMI_NAMESPACES": "shared"
+      "SYNMORY_DATA_DIR": "<root>",
+      "SYNMORY_AGENT_ID": "agent:opencode",
+      "SYNMORY_AGENT_FRAMEWORK": "opencode",
+      "SYNMORY_NAMESPACES": "shared"
     }
   },
   "verification": {
@@ -52,11 +52,11 @@ backed up before editing to
 
 | Framework | Config location | Configured | Connection/restart evidence |
 |---|---|---|---|
-| OpenCode | `~/.config/opencode/opencode.json` → `mcp.uami` | yes | **post-reboot**: 9 tools live; `memory_status` returned `agent:opencode`, `ONLINE_READY`, new boot id |
-| Hermes | `~/AppData/Local/hermes/config.yaml` → `mcp_servers.uami` | yes | **post-reboot**: `hermes mcp test uami` → Connected (1452 ms), 9 tools |
-| Claude Code | `~/.claude.json` (user scope) | yes | **post-reboot**: `claude mcp get uami` → `Status: Connected` |
-| Codex | `~/.codex/config.toml` → `[mcp_servers.uami]` | yes | TOML parses; `codex mcp list --json` shows `enabled: true`; **interactive session blocked: no Codex credits** |
-| Kiro | `~/.kiro/settings/mcp.json` → `mcpServers.uami` | yes | **post-reboot interactive**: `memory_status` returned `agent:kiro`, `ONLINE_READY`; MCP log shows connect + tool call |
+| OpenCode | `~/.config/opencode/opencode.json` → `mcp.synmory` | yes | **post-reboot**: 9 tools live; `memory_status` returned `agent:opencode`, `ONLINE_READY`, new boot id |
+| Hermes | `~/AppData/Local/hermes/config.yaml` → `mcp_servers.synmory` | yes | **post-reboot**: `hermes mcp test synmory` → Connected (1452 ms), 9 tools |
+| Claude Code | `~/.claude.json` (user scope) | yes | **post-reboot**: `claude mcp get synmory` → `Status: Connected` |
+| Codex | `~/.codex/config.toml` → `[mcp_servers.synmory]` | yes | TOML parses; `codex mcp list --json` shows `enabled: true`; **interactive session blocked: no Codex credits** |
+| Kiro | `~/.kiro/settings/mcp.json` → `mcpServers.synmory` | yes | **post-reboot interactive**: `memory_status` returned `agent:kiro`, `ONLINE_READY`; MCP log shows connect + tool call |
 | Generic MCP client | client-specific | descriptor only | **not verified** |
 
 Config acceptance is not the same as an interactive session proof. Do not mark
@@ -66,7 +66,7 @@ is recorded in `PROGRESS.md`.
 ## Apply a descriptor
 
 ```powershell
-python -m uami agent-bootstrap --framework <label> `
+python -m synmory agent-bootstrap --framework <label> `
   --data-dir "<data-root>" --agent-id "agent:<label>"
 ```
 
@@ -78,8 +78,8 @@ python -m uami agent-bootstrap --framework <label> `
 
 ## Identity and scope
 
-`UAMI_AGENT_ID` is the logical agent. A restart should keep the same id and
-may change `UAMI_RUNTIME_ID`. Namespaces are comma-separated; the default is
+`SYNMORY_AGENT_ID` is the logical agent. A restart should keep the same id and
+may change `SYNMORY_RUNTIME_ID`. Namespaces are comma-separated; the default is
 `shared`. An agent cannot request a namespace it was not granted.
 
 ## Why stdio in Phase 1
@@ -87,5 +87,5 @@ may change `UAMI_RUNTIME_ID`. Namespaces are comma-separated; the default is
 Stdio needs no listener, no certificate, and no remote identity. The
 trade-off is that the OS starts one server process per client, all opening
 the same WAL database. SQLite handles the locking; a long-lived supervisor
-(`uami host`) performs recovery and writes a heartbeat. A single shared HTTP
+(`synmory host`) performs recovery and writes a heartbeat. A single shared HTTP
 service is Phase 2 work and requires an authorized remote-transport design.

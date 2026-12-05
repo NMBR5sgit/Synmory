@@ -1,6 +1,6 @@
 # MCP Tool Contract — Phase 1.0
 
-Server: `uami` · Transport: stdio · SDK: `mcp 2.3.0` · MCP revision
+Server: `synmory` · Transport: stdio · SDK: `mcp 2.3.0` · MCP revision
 `2026-07-28`.
 
 The eventual logical surface is thirteen tools. **Nine are implemented in
@@ -23,12 +23,12 @@ stdio identity comes from the launching environment:
 
 | Variable | Meaning | Default |
 |---|---|---|
-| `UAMI_AGENT_ID` | logical agent identity | `local-agent` |
-| `UAMI_RUNTIME_ID` | runtime instance | null |
-| `UAMI_AGENT_FRAMEWORK` | framework name | null |
-| `UAMI_AGENT_MODEL` | model id/version | null |
-| `UAMI_NAMESPACES` | comma-separated scopes | `shared` |
-| `UAMI_DATA_DIR` | required data root | none; no fallback |
+| `SYNMORY_AGENT_ID` | logical agent identity | `local-agent` |
+| `SYNMORY_RUNTIME_ID` | runtime instance | null |
+| `SYNMORY_AGENT_FRAMEWORK` | framework name | null |
+| `SYNMORY_AGENT_MODEL` | model id/version | null |
+| `SYNMORY_NAMESPACES` | comma-separated scopes | `shared` |
+| `SYNMORY_DATA_DIR` | required data root | none; no fallback |
 
 The transport is trusted locally. Agents cannot assume a human identity and
 cannot assign human-only authority.

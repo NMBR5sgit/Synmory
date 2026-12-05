@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import pytest
 
-from uami import authority
-from uami.errors import AuthorityError
-from uami.identity import agent_actor, human_actor
+from synmory import authority
+from synmory.errors import AuthorityError
+from synmory.identity import agent_actor, human_actor
 
 
 @pytest.fixture()

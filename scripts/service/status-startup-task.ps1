@@ -1,14 +1,14 @@
 <#
 .SYNOPSIS
-    Read-only status of the UAMI startup task and host heartbeat.
+    Read-only status of the Synmory startup task and host heartbeat.
 #>
 [CmdletBinding()]
 param(
-    [string]$DataDir = $env:UAMI_DATA_DIR
+    [string]$DataDir = $env:SYNMORY_DATA_DIR
 )
 
 $ErrorActionPreference = "Stop"
-$taskName = "UAMI Memory Host"
+$taskName = "Synmory Memory Host"
 
 $task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
 if ($null -eq $task) {
@@ -20,7 +20,7 @@ if ($null -eq $task) {
 }
 
 if ([string]::IsNullOrWhiteSpace($DataDir)) {
-    Write-Host "host heartbeat: UAMI_DATA_DIR not set"
+    Write-Host "host heartbeat: SYNMORY_DATA_DIR not set"
     exit 0
 }
 $health = Join-Path $DataDir "diagnostics\host.json"

@@ -1,6 +1,6 @@
 # Phase 0 Gate — Self-Assessment
 
-Status: **deliverables complete; owner signature outstanding.**
+Status: **APPROVED — the owner approved Phase 0 on 2026-12-01.**
 Date: 2026-12-01. Specification: v1.5.
 
 ## Deliverables
@@ -42,11 +42,15 @@ signature. This is recorded, not hidden:
 - The self-imposed unattended limits (no reboot, no service registration,
   no destructive data action) were honored.
 
-## Open items before signing
+## Open items before signing (all resolved)
 
-1. Owner reviews the capability matrix statuses and evidence links.
-2. Owner reviews ADR-0002's one unvalidated row (Windows boot-start).
-3. Owner signs Phase 0 and the Phase 1.0 gate together, or asks for changes.
+1. Owner reviews the capability matrix statuses and evidence links — done.
+2. Owner reviews ADR-0002's one unvalidated row (Windows boot-start) — done;
+   the row was validated by the 2026-12-01 cold boot.
+3. Owner signs Phase 0 and the Phase 1.0 gate together, or asks for changes —
+   **the owner approved Phase 0 on 2026-12-01**; Phase 1.0 was accepted the
+   same day, with Codex recorded as config-verified only (R-36).
 
-Self-assessed recommendation: **Phase 0 deliverables are signable; Phase 1.0
-is not complete until the owner-present boot and adapter tests are run.**
+Outcome (recorded, not inferred): **Phase 0 is APPROVED by the owner on
+2026-12-01. Phase 1.0 is ACCEPTED the same day, with the Codex
+config-verified-only limitation tracked as R-36.**

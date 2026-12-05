@@ -1,7 +1,7 @@
 # Benchmarks and Performance Budgets
 
 Required by specification §17.5. Every number below was produced by
-`uami bench` on the machine described here. Nothing is copied from a
+`synmory bench` on the machine described here. Nothing is copied from a
 competitor or inferred.
 
 ## Reference profile
@@ -10,12 +10,12 @@ competitor or inferred.
 |---|---|
 | CPU | not captured by the harness (gap) |
 | RAM | not captured by the harness (gap) |
-| Disk / filesystem | local fixed NTFS (`H:` fixed drive, write probe passed) |
+| Disk / filesystem | local fixed NTFS (`H:` fixed drive, write probe passed; `HPE MB012000JWDFD HPD4`, 12 TB **internal SATA HDD** — ADR-0004 amendment 2026-12-02 corrected the earlier "external USB" misidentification) |
 | OS build | Windows 11 `10.0.26300` |
 | Python | 3.13.15 |
 | SQLite | 3.50.4 |
 | Journal | WAL, `synchronous=FULL` |
-| Data root | owner-selected `UAMI_DATA_DIR` (bench used a scratch subdirectory) |
+| Data root | owner-selected `SYNMORY_DATA_DIR` (bench used a scratch subdirectory) |
 | Run date | 2026-12-01 |
 | Iterations | 100 |
 
@@ -24,7 +24,7 @@ them before this table is used for cross-machine comparison.
 
 ## Phase 1 baseline (measured)
 
-Command: `python -m uami bench --data-dir <scratch> --iterations 100`
+Command: `python -m synmory bench --data-dir <scratch> --iterations 100`
 
 | Metric | p50 | p95 | p99 | max | Target | Result |
 |---|---|---|---|---|---|---|
@@ -43,6 +43,41 @@ Interpretation, stated conservatively:
   persistence; it is far inside the 300 ms budget at this corpus size.
 - These numbers are not extrapolated to larger corpora. A 24 h soak and a
   larger-corpus run are still required (`CM-41`).
+
+## 2026-12-02 re-measurement (Phase 1.1, Section 3)
+
+Re-running the same bench on 2026-12-02 during the 24 h soak work:
+
+| Metric | p50 | p95 | p99 | max | Target | Result |
+|---|---|---|---|---|---|---|
+| `memory_retain` fresh root, 100 iters | 23.22 ms | 50.65 ms | 75.37 ms | 85.84 ms | p95 < 50 ms | **miss** |
+| `memory_retain` loaded root, 100 iters | 36.13 ms | 67.20 ms | 72.14 ms | 85.57 ms | p95 < 50 ms | **miss** |
+| `memory_context` loaded root, 100 iters | 153.84 ms | 249.73 ms | 342.32 ms | 344.09 ms | p95 < 300 ms | pass |
+
+**The Phase 1 baseline of 5.054 ms does not reproduce on this volume on
+2026-12-02.** Instrumented cause (full measurements in ADR-0004):
+
+- **Correction (2026-12-02, ADR-0004 amendment):** this list originally said
+  `H:` was an "external USB hard disk" (`HGST TOURO Mobile`). That was wrong.
+  `H:` is an **internal SATA spinning drive** (`HPE MB012000JWDFD HPD4`, 12 TB,
+  `BusType=SATA`, `MediaType=HDD`); the HGST TOURO USB disk is actually
+  volume `U:`. The environmental conclusion is unchanged.
+- A single durable write + WAL fsync (`synchronous=FULL`) on this volume
+  measures 20–60 ms; an empty durable commit costs 0 ms, so there is no hidden
+  overhead — the cost is the SATA HDD's spindle/flush latency.
+- The 2026-12-02 three-device identical-data benchmark
+  (`docs/benchmarks/three-device-2026-12-02.md`) quantifies this: on the same
+  39-record store, `H:` (SATA HDD) measures retain/search/context p95 of
+  34.50 / 162.14 / 437.82 ms vs 3.54–5.02 / 18.53–25.14 / 51.58–59.91 ms on two
+  internal SSDs (NVMe and SATA SSD) — both SSDs clear the §17.5 budgets.
+- `memory_retain` performs two durable commits (write + telemetry); the
+  telemetry commit records the true elapsed commit time (required cost metric),
+  so it is intentionally kept separate.
+
+**Decision:** per ADR-0004, the CM-41 24 h soak gate is scoped to durability;
+the CM-36 latency budget is reported as an advisory on this volume and remains
+validated only on local fixed media. To re-validate on the reference class,
+re-run this bench on a local fixed SSD (e.g. `C:`, where `os.fsync` ≈ 2 ms).
 
 ## Budget rules
 

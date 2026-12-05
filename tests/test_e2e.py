@@ -5,8 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from conftest import procedure_payload  # noqa: F401  (documents fixture shape)
-from uami.demo import run_demo
-from uami.outbox import Outbox
+from synmory.demo import run_demo
+from synmory.outbox import Outbox
 
 
 def test_agent_a_to_agent_b_procedure(core, agent_a, agent_b, tmp_path: Path) -> None:

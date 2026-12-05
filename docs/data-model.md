@@ -2,7 +2,7 @@
 
 The published interchange contract is
 `schemas/record-envelope-1.0.0.json` (JSON Schema 2020-12). The runtime
-constant in `src/uami/schema.py` is the source of truth; a test asserts the
+constant in `src/synmory/schema.py` is the source of truth; a test asserts the
 published file is byte-for-byte equivalent after export.
 
 ## Envelope

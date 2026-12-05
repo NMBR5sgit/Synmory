@@ -3,9 +3,9 @@
 ## Daily checks
 
 ```powershell
-uami status --data-dir <root>    # storage, recovery, event chain, counts
-uami doctor --data-dir <root>    # environment + readiness
-uami outbox validate --data-dir <root>
+synmory status --data-dir <root>    # storage, recovery, event chain, counts
+synmory doctor --data-dir <root>    # environment + readiness
+synmory outbox validate --data-dir <root>
 ```
 
 `ready: true` requires all of: SQLite `integrity_check` = ok, a valid event
@@ -35,9 +35,9 @@ practice.
 ## Outbox
 
 ```powershell
-uami outbox pending  --data-dir <root> --client-id local-agent
-uami outbox validate --data-dir <root> --client-id local-agent
-uami outbox enqueue  --data-dir <root> --note "manual check"
+synmory outbox pending  --data-dir <root> --client-id local-agent
+synmory outbox validate --data-dir <root> --client-id local-agent
+synmory outbox enqueue  --data-dir <root> --note "manual check"
 ```
 
 The outbox database is `<root>/sync/outbox.db`. Each enqueue commits the
@@ -58,16 +58,16 @@ There is no backup tool in Phase 1.0. The safe manual procedure while the
 service is stopped:
 
 1. Stop the MCP clients and the service.
-2. Copy the whole data root, including `database/uami.db`, `-wal`, and
+2. Copy the whole data root, including `database/synmory.db`, `-wal`, and
    `-shm`, to a different physical disk.
-3. Start the service and run `uami status`.
+3. Start the service and run `synmory status`.
 
 A copy that has never been restored is not a verified backup. The restore
 drill is a Phase 1.1 gate (`CM-32`).
 
 ## Incident: service not ready
 
-1. Read `uami status`; note `recovery.integrity_check`, `event_chain`,
+1. Read `synmory status`; note `recovery.integrity_check`, `event_chain`,
    `records`, `fts_rows`.
 2. Do not create a new data directory and do not delete the database.
 3. If `event_chain.ok` is false, preserve the database and report the first
@@ -81,7 +81,7 @@ drill is a Phase 1.1 gate (`CM-32`).
 ## Performance monitoring
 
 ```powershell
-uami bench --data-dir <root> --iterations 100
+synmory bench --data-dir <root> --iterations 100
 ```
 
 Record the full percentile set, not only the p95. A single max outlier under
@@ -96,7 +96,7 @@ MCP protocol. Do not add prints to stdout. Telemetry rows are stored in the
 
 ## Data safety rules
 
-- Never point `UAMI_DATA_DIR` at a network share or synced folder.
+- Never point `SYNMORY_DATA_DIR` at a network share or synced folder.
 - Never run two service instances against one database file.
 - Never delete `-wal`/`-shm` files while a process is running.
 - Never "fix" a corrupt store by starting an empty one elsewhere.

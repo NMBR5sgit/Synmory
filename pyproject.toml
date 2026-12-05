@@ -3,9 +3,9 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "uami"
+name = "synmory"
 version = "0.1.0.dev0"
-description = "Unified Agent Memory Infrastructure"
+description = "Synmory — one shared memory. Every agent learns instantly."
 readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "Proprietary" }
@@ -20,7 +20,7 @@ dev = [
 ]
 
 [project.scripts]
-uami = "uami.cli:main"
+synmory = "synmory.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from uami.errors import OutboxCorruption
-from uami.outbox import ACKED, QUEUED, Outbox
+from synmory.errors import OutboxCorruption
+from synmory.outbox import ACKED, QUEUED, Outbox
 
 
 @pytest.fixture()

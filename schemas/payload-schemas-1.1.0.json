@@ -1,0 +1,2712 @@
+{
+  "artifact": {
+    "$id": "https://schemas.synmory.dev/synmory/payload/artifact/1.1.0.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": true,
+    "anyOf": [
+      {
+        "required": [
+          "ref"
+        ]
+      },
+      {
+        "required": [
+          "path"
+        ]
+      },
+      {
+        "required": [
+          "uri"
+        ]
+      },
+      {
+        "required": [
+          "reference"
+        ]
+      },
+      {
+        "required": [
+          "text"
+        ]
+      }
+    ],
+    "description": "A pointer and metadata for an image, audio, video, diagram, source file, or other artifact. Binaries live in blob storage; the record is the reference (\u00a76.1.18).",
+    "properties": {
+      "checksum": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "importance": {
+        "maximum": 1,
+        "minimum": 0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "kind": {
+        "enum": [
+          "image",
+          "audio",
+          "video",
+          "diagram",
+          "file",
+          "other",
+          null
+        ],
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "mime_type": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "note": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "path": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "ref": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "reference": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "size_bytes": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "tags": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "text": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "uri": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "type": "object"
+  },
+  "causal_explanation": {
+    "$id": "https://schemas.synmory.dev/synmory/payload/causal_explanation/1.1.0.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": true,
+    "anyOf": [
+      {
+        "required": [
+          "text"
+        ]
+      },
+      {
+        "required": [
+          "explanation"
+        ]
+      },
+      {
+        "required": [
+          "summary"
+        ]
+      },
+      {
+        "required": [
+          "cause"
+        ]
+      },
+      {
+        "required": [
+          "effect"
+        ]
+      },
+      {
+        "required": [
+          "mechanism"
+        ]
+      }
+    ],
+    "description": "A cause, contributing factor, mechanism, effect, or counterfactual with an evidence level. Temporal semantics: event_time of the effect; valid_from/valid_until when the causal claim is considered applicable.",
+    "properties": {
+      "cause": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "contributing_factors": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "counterfactual": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "effect": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "evidence_level": {
+        "enum": [
+          "none",
+          "anecdotal",
+          "correlational",
+          "experimental",
+          null
+        ],
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "explanation": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "importance": {
+        "maximum": 1,
+        "minimum": 0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "mechanism": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "note": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "summary": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "tags": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "text": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "type": "object"
+  },
+  "creative": {
+    "$id": "https://schemas.synmory.dev/synmory/payload/creative/1.1.0.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": true,
+    "anyOf": [
+      {
+        "required": [
+          "text"
+        ]
+      },
+      {
+        "required": [
+          "statement"
+        ]
+      },
+      {
+        "required": [
+          "summary"
+        ]
+      },
+      {
+        "required": [
+          "idea"
+        ]
+      },
+      {
+        "required": [
+          "analogy"
+        ]
+      },
+      {
+        "required": [
+          "connection"
+        ]
+      },
+      {
+        "required": [
+          "note"
+        ]
+      }
+    ],
+    "description": "Ideas, analogies, novel connections, candidate explanations, and unexplored possibilities. Hypothetical authority only; promotion requires the validation workflow.",
+    "properties": {
+      "analogy": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "connection": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "idea": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "importance": {
+        "maximum": 1,
+        "minimum": 0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "kind": {
+        "enum": [
+          "idea",
+          "analogy",
+          "connection",
+          "candidate_explanation",
+          "possibility",
+          null
+        ],
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "note": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "source_refs": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "statement": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "summary": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "tags": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "text": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "type": "object"
+  },
+  "decision": {
+    "$id": "https://schemas.synmory.dev/synmory/payload/decision/1.1.0.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": true,
+    "anyOf": [
+      {
+        "required": [
+          "text"
+        ]
+      },
+      {
+        "required": [
+          "statement"
+        ]
+      },
+      {
+        "required": [
+          "summary"
+        ]
+      },
+      {
+        "required": [
+          "option"
+        ]
+      },
+      {
+        "required": [
+          "decision"
+        ]
+      }
+    ],
+    "description": "A confirmed decision or authorized preference with scope and validity. Temporal semantics: valid_from/valid_until bound when the decision applies; superseded revisions are the correction path.",
+    "properties": {
+      "alternatives": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "decision": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "due": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "importance": {
+        "maximum": 1,
+        "minimum": 0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "note": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "option": {
+        "enum": [
+          "accepted",
+          "rejected",
+          "deferred",
+          null
+        ],
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "rationale": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "scope": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "statement": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "summary": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "tags": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "text": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "type": "object"
+  },
+  "entity": {
+    "$id": "https://schemas.synmory.dev/synmory/payload/entity/1.1.0.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": true,
+    "anyOf": [
+      {
+        "required": [
+          "name"
+        ]
+      },
+      {
+        "required": [
+          "label"
+        ]
+      },
+      {
+        "required": [
+          "text"
+        ]
+      },
+      {
+        "required": [
+          "description"
+        ]
+      }
+    ],
+    "description": "A named, addressable thing (person, project, tool, place, system). Entity resolution is a Phase 4 concern; identity here is by name plus aliases.",
+    "properties": {
+      "aliases": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "description": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "identifiers": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "importance": {
+        "maximum": 1,
+        "minimum": 0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "kind": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "label": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "name": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "note": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "properties": {
+        "additionalProperties": true,
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "tags": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "text": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "type": "object"
+  },
+  "environmental": {
+    "$id": "https://schemas.synmory.dev/synmory/payload/environmental/1.1.0.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": true,
+    "anyOf": [
+      {
+        "required": [
+          "text"
+        ]
+      },
+      {
+        "required": [
+          "statement"
+        ]
+      },
+      {
+        "required": [
+          "summary"
+        ]
+      },
+      {
+        "required": [
+          "note"
+        ]
+      },
+      {
+        "required": [
+          "name"
+        ]
+      },
+      {
+        "required": [
+          "version"
+        ]
+      }
+    ],
+    "description": "Tools, runtime versions, operating systems, dependencies, hardware, configuration, and conditions relevant to outcomes. Temporal semantics: valid_from/valid_until bound when the condition held.",
+    "properties": {
+      "conditions": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "importance": {
+        "maximum": 1,
+        "minimum": 0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "kind": {
+        "enum": [
+          "tool",
+          "runtime",
+          "operating_system",
+          "dependency",
+          "hardware",
+          "configuration",
+          "condition",
+          null
+        ],
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "name": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "note": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "statement": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "summary": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "tags": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "text": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "version": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "type": "object"
+  },
+  "episodic": {
+    "$id": "https://schemas.synmory.dev/synmory/payload/episodic/1.1.0.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": true,
+    "anyOf": [
+      {
+        "required": [
+          "title"
+        ]
+      },
+      {
+        "required": [
+          "text"
+        ]
+      },
+      {
+        "required": [
+          "statement"
+        ]
+      },
+      {
+        "required": [
+          "summary"
+        ]
+      },
+      {
+        "required": [
+          "content"
+        ]
+      },
+      {
+        "required": [
+          "description"
+        ]
+      }
+    ],
+    "description": "An event, interaction, action, decision, experiment, discovery, failure, outcome, or sequence. Temporal semantics: the envelope's event_time is the happened-when and is expected on every episodic record (enforced by P3-2); observed_at/valid_* apply as usual.",
+    "properties": {
+      "conditions": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "content": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "description": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "duration": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "importance": {
+        "maximum": 1,
+        "minimum": 0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "location": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "note": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "outcome": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "participants": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "procedure_followed": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "sequence": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "statement": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "summary": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "tags": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "text": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "title": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "type": "object"
+  },
+  "evidence": {
+    "$id": "https://schemas.synmory.dev/synmory/payload/evidence/1.1.0.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": true,
+    "anyOf": [
+      {
+        "required": [
+          "source"
+        ]
+      },
+      {
+        "required": [
+          "content"
+        ]
+      },
+      {
+        "required": [
+          "excerpt"
+        ]
+      },
+      {
+        "required": [
+          "title"
+        ]
+      },
+      {
+        "required": [
+          "text"
+        ]
+      },
+      {
+        "required": [
+          "reference"
+        ]
+      },
+      {
+        "required": [
+          "citation"
+        ]
+      }
+    ],
+    "description": "Source/evidence layer: original excerpt, document reference, tool output, test result, or event payload. Never discarded merely because a summary exists (\u00a76.3).",
+    "properties": {
+      "citation": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "content": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "excerpt": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "hash": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "importance": {
+        "maximum": 1,
+        "minimum": 0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "kind": {
+        "enum": [
+          "excerpt",
+          "document_ref",
+          "tool_output",
+          "test_result",
+          "event_payload",
+          null
+        ],
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "note": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "reference": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "source": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "spans": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "tags": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "text": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "title": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "type": "object"
+  },
+  "feedback": {
+    "$id": "https://schemas.synmory.dev/synmory/payload/feedback/1.1.0.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": true,
+    "anyOf": [
+      {
+        "required": [
+          "target_id"
+        ]
+      },
+      {
+        "required": [
+          "signal"
+        ]
+      },
+      {
+        "required": [
+          "score"
+        ]
+      },
+      {
+        "required": [
+          "text"
+        ]
+      },
+      {
+        "required": [
+          "feedback"
+        ]
+      }
+    ],
+    "description": "Retrieval/usefulness feedback about another record. Temporal semantics: event_time of the feedback event.",
+    "properties": {
+      "feedback": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "importance": {
+        "maximum": 1,
+        "minimum": 0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "note": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "score": {
+        "maximum": 1,
+        "minimum": 0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "signal": {
+        "enum": [
+          "useful",
+          "not_useful",
+          "irrelevant",
+          "duplicate",
+          "stale",
+          null
+        ],
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "tags": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "target_id": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "text": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "type": "object"
+  },
+  "goal": {
+    "$id": "https://schemas.synmory.dev/synmory/payload/goal/1.1.0.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": true,
+    "anyOf": [
+      {
+        "required": [
+          "text"
+        ]
+      },
+      {
+        "required": [
+          "statement"
+        ]
+      },
+      {
+        "required": [
+          "objective"
+        ]
+      },
+      {
+        "required": [
+          "summary"
+        ]
+      },
+      {
+        "required": [
+          "commitment"
+        ]
+      }
+    ],
+    "description": "An objective, subgoal, or commitment with progress, blockers, and next actions. Temporal semantics: due bounds the intended completion; valid_until is when the goal is considered active.",
+    "properties": {
+      "blockers": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "commitment": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "constraints": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "decisions": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "dependencies": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "due": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "importance": {
+        "maximum": 1,
+        "minimum": 0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "next_actions": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "note": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "objective": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "progress": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "statement": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "status": {
+        "enum": [
+          "active",
+          "paused",
+          "blocked",
+          "completed",
+          "abandoned",
+          null
+        ],
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "subgoals": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "summary": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "tags": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "task_id": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "text": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "type": "object"
+  },
+  "hypothesis": {
+    "$id": "https://schemas.synmory.dev/synmory/payload/hypothesis/1.1.0.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": true,
+    "anyOf": [
+      {
+        "required": [
+          "text"
+        ]
+      },
+      {
+        "required": [
+          "statement"
+        ]
+      },
+      {
+        "required": [
+          "summary"
+        ]
+      },
+      {
+        "required": [
+          "prediction"
+        ]
+      },
+      {
+        "required": [
+          "content"
+        ]
+      }
+    ],
+    "description": "A prediction or hypothesis. Temporal semantics: expected_by bounds the anticipated outcome window; evaluated records carry event_time of the evaluation. A prediction is never a fact (authority ladder).",
+    "properties": {
+      "conditions": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "content": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "evaluation": {
+        "additionalProperties": true,
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "expected_by": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "expected_outcome": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "importance": {
+        "maximum": 1,
+        "minimum": 0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "note": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "prediction": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "rationale": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "statement": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "status": {
+        "enum": [
+          "open",
+          "evaluated",
+          "abandoned",
+          null
+        ],
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "summary": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "tags": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "text": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "type": "object"
+  },
+  "mental_model": {
+    "$id": "https://schemas.synmory.dev/synmory/payload/mental_model/1.1.0.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": true,
+    "anyOf": [
+      {
+        "required": [
+          "summary"
+        ]
+      },
+      {
+        "required": [
+          "text"
+        ]
+      },
+      {
+        "required": [
+          "model"
+        ]
+      },
+      {
+        "required": [
+          "description"
+        ]
+      }
+    ],
+    "description": "A precomputed, scoped synthesis for recurring queries (mental model or materialized view). Not a canonical fact: freshness is determined from dependency revisions, never from elapsed time alone (\u00a711.10). Carries a derivation block on the envelope (reproducibility, source_fingerprint).",
+    "properties": {
+      "description": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "freshness": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "importance": {
+        "maximum": 1,
+        "minimum": 0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "model": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "note": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "question": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "scope": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "source_refs": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "summary": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "tags": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "text": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "type": "object"
+  },
+  "meta_memory": {
+    "$id": "https://schemas.synmory.dev/synmory/payload/meta_memory/1.1.0.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": true,
+    "anyOf": [
+      {
+        "required": [
+          "kind"
+        ]
+      }
+    ],
+    "description": "What is known, unknown, weakly supported, stale, contradictory, unindexed, or not yet retrieved. kind is the classification and is always present.",
+    "properties": {
+      "evidence_refs": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "importance": {
+        "maximum": 1,
+        "minimum": 0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "kind": {
+        "enum": [
+          "known",
+          "unknown",
+          "weakly_supported",
+          "stale",
+          "contradictory",
+          "unindexed",
+          "not_retrieved",
+          null
+        ],
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "note": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "tags": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "target_id": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "text": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "kind"
+    ],
+    "type": "object"
+  },
+  "negative": {
+    "$id": "https://schemas.synmory.dev/synmory/payload/negative/1.1.0.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": true,
+    "anyOf": [
+      {
+        "required": [
+          "status"
+        ]
+      }
+    ],
+    "description": "A tested failure or known non-solution with conditions, environment, attempted method, error/outcome, and evidence. status is always present and distinguishes not tested / tested and failed / failed under conditions / deprecated or superseded / unsafe or prohibited / unknown outcome (\u00a711.6).",
+    "properties": {
+      "conditions": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "environment": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "error": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "evidence_refs": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "importance": {
+        "maximum": 1,
+        "minimum": 0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "method": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "note": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "outcome": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "status": {
+        "enum": [
+          "not_tested",
+          "tested_and_failed",
+          "failed_under_conditions",
+          "deprecated_or_superseded",
+          "unsafe_or_prohibited",
+          "unknown_outcome",
+          null
+        ],
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "tags": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "text": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "status"
+    ],
+    "type": "object"
+  },
+  "observation": {
+    "$id": "https://schemas.synmory.dev/synmory/payload/observation/1.1.0.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": true,
+    "anyOf": [
+      {
+        "required": [
+          "text"
+        ]
+      },
+      {
+        "required": [
+          "statement"
+        ]
+      },
+      {
+        "required": [
+          "summary"
+        ]
+      },
+      {
+        "required": [
+          "content"
+        ]
+      },
+      {
+        "required": [
+          "belief"
+        ]
+      }
+    ],
+    "description": "One observation or belief about the world, with an optional belief strength distinct from the envelope's authority and confidence.",
+    "properties": {
+      "belief": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "belief_strength": {
+        "maximum": 1,
+        "minimum": 0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "content": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "importance": {
+        "maximum": 1,
+        "minimum": 0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "note": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "scope": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "statement": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "summary": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "tags": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "text": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "type": "object"
+  },
+  "procedure": {
+    "$id": "https://schemas.synmory.dev/synmory/payload/procedure/1.1.0.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": true,
+    "anyOf": [
+      {
+        "required": [
+          "name"
+        ]
+      },
+      {
+        "required": [
+          "title"
+        ]
+      },
+      {
+        "required": [
+          "text"
+        ]
+      },
+      {
+        "required": [
+          "description"
+        ]
+      },
+      {
+        "required": [
+          "steps"
+        ]
+      }
+    ],
+    "description": "A skill, workflow, method, strategy, recovery procedure, or execution policy. Temporal semantics: valid_from/valid_until bound when the procedure is current; a superseded revision is the correction.",
+    "properties": {
+      "description": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "expected_result": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "expected_results": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "failure_modes": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "importance": {
+        "maximum": 1,
+        "minimum": 0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "name": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "note": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "policy": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "prerequisites": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "scope": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "steps": {
+        "items": {
+          "additionalProperties": true,
+          "type": [
+            "string",
+            "object"
+          ]
+        },
+        "type": "array"
+      },
+      "tags": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "text": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "title": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "validation": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "type": "object"
+  },
+  "reflective": {
+    "$id": "https://schemas.synmory.dev/synmory/payload/reflective/1.1.0.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": true,
+    "anyOf": [
+      {
+        "required": [
+          "text"
+        ]
+      },
+      {
+        "required": [
+          "statement"
+        ]
+      },
+      {
+        "required": [
+          "lesson"
+        ]
+      },
+      {
+        "required": [
+          "summary"
+        ]
+      },
+      {
+        "required": [
+          "explanation"
+        ]
+      },
+      {
+        "required": [
+          "note"
+        ]
+      }
+    ],
+    "description": "A lesson, explanation, error analysis, generalization, or learning summary. Usually derived: carries a derivation block and cites source memories.",
+    "properties": {
+      "explanation": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "importance": {
+        "maximum": 1,
+        "minimum": 0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "kind": {
+        "enum": [
+          "lesson",
+          "explanation",
+          "error_analysis",
+          "generalization",
+          "learning_summary",
+          null
+        ],
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "lesson": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "note": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "scope": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "source_refs": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "statement": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "summary": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "tags": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "text": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "type": "object"
+  },
+  "relationship": {
+    "$id": "https://schemas.synmory.dev/synmory/payload/relationship/1.1.0.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": true,
+    "anyOf": [
+      {
+        "required": [
+          "to_id"
+        ]
+      }
+    ],
+    "description": "A first-class typed relationship record (the alternative to an indexed edge row). Temporal semantics: valid_from/valid_until bound when the relation holds; revision history is preserved like any record.",
+    "properties": {
+      "description": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "direction": {
+        "enum": [
+          "out",
+          "in",
+          null
+        ],
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "from_id": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "importance": {
+        "maximum": 1,
+        "minimum": 0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "note": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "rel_type": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "scope": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "tags": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "text": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "to_id": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "to_id",
+      "rel_type"
+    ],
+    "type": "object"
+  },
+  "review": {
+    "$id": "https://schemas.synmory.dev/synmory/payload/review/1.1.0.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": true,
+    "anyOf": [
+      {
+        "required": [
+          "text"
+        ]
+      },
+      {
+        "required": [
+          "statement"
+        ]
+      },
+      {
+        "required": [
+          "summary"
+        ]
+      },
+      {
+        "required": [
+          "verdict"
+        ]
+      },
+      {
+        "required": [
+          "findings"
+        ]
+      },
+      {
+        "required": [
+          "resolution"
+        ]
+      },
+      {
+        "required": [
+          "op_id"
+        ]
+      }
+    ],
+    "description": "A review, finding, verdict, or materialized synthesis \u2014 including the sync conflict record, which carries the two divergent payloads and a resolution state.",
+    "properties": {
+      "agent_id": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "base_payload_hash": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "client_id": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "current_payload_hash": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "findings": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "importance": {
+        "maximum": 1,
+        "minimum": 0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "note": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "op_id": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "patch": {
+        "additionalProperties": true,
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "payload": {
+        "additionalProperties": true,
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "reason": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "resolution": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "seq": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "statement": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "summary": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "tags": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "text": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "verdict": {
+        "enum": [
+          "approve",
+          "revise",
+          "reject",
+          null
+        ],
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "type": "object"
+  },
+  "self_model": {
+    "$id": "https://schemas.synmory.dev/synmory/payload/self_model/1.1.0.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": true,
+    "anyOf": [
+      {
+        "required": [
+          "capability"
+        ]
+      },
+      {
+        "required": [
+          "text"
+        ]
+      },
+      {
+        "required": [
+          "summary"
+        ]
+      },
+      {
+        "required": [
+          "note"
+        ]
+      }
+    ],
+    "description": "A demonstrated capability, limitation, tool proficiency, recurring failure mode, or confidence-calibration observation of an agent. Agent identity (creator/provenance) is separate from the model identity recorded here; new models do not inherit demonstrated capabilities (\u00a711.8).",
+    "properties": {
+      "capability": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "demonstrated": {
+        "type": [
+          "boolean",
+          "null"
+        ]
+      },
+      "environment": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "importance": {
+        "maximum": 1,
+        "minimum": 0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "kind": {
+        "enum": [
+          "capability",
+          "limitation",
+          "failure_mode",
+          "calibration",
+          null
+        ],
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "model": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "model_version": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "note": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "summary": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "tags": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "text": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "tool": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "uncertainty": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "validation_sample": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "capability"
+    ],
+    "type": "object"
+  },
+  "semantic": {
+    "$id": "https://schemas.synmory.dev/synmory/payload/semantic/1.1.0.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": true,
+    "anyOf": [
+      {
+        "required": [
+          "text"
+        ]
+      },
+      {
+        "required": [
+          "statement"
+        ]
+      },
+      {
+        "required": [
+          "claim"
+        ]
+      },
+      {
+        "required": [
+          "fact"
+        ]
+      },
+      {
+        "required": [
+          "definition"
+        ]
+      },
+      {
+        "required": [
+          "summary"
+        ]
+      },
+      {
+        "required": [
+          "title"
+        ]
+      }
+    ],
+    "description": "A fact, concept, definition, entity description, or established understanding. Temporal semantics: valid_from/valid_until bound when the claim is considered applicable; event_time is optional.",
+    "properties": {
+      "claim": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "definition": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "fact": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "importance": {
+        "maximum": 1,
+        "minimum": 0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "note": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "qualifiers": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "scope": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "statement": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "summary": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "tags": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "text": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "title": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "type": "object"
+  },
+  "social": {
+    "$id": "https://schemas.synmory.dev/synmory/payload/social/1.1.0.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": true,
+    "anyOf": [
+      {
+        "required": [
+          "text"
+        ]
+      },
+      {
+        "required": [
+          "statement"
+        ]
+      },
+      {
+        "required": [
+          "summary"
+        ]
+      },
+      {
+        "required": [
+          "note"
+        ]
+      },
+      {
+        "required": [
+          "contribution"
+        ]
+      },
+      {
+        "required": [
+          "handoff"
+        ]
+      }
+    ],
+    "description": "Agent contributions, reviews, handoffs, ownership, independent confirmations, and collaboration history. Temporal semantics: event_time of the interaction.",
+    "properties": {
+      "by": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "contribution": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "counterpart": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "handoff": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "importance": {
+        "maximum": 1,
+        "minimum": 0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "independent": {
+        "type": [
+          "boolean",
+          "null"
+        ]
+      },
+      "kind": {
+        "enum": [
+          "contribution",
+          "handoff",
+          "ownership",
+          "confirmation",
+          "review_history",
+          null
+        ],
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "note": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "statement": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "summary": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "tags": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "text": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "type": "object"
+  },
+  "task_state": {
+    "$id": "https://schemas.synmory.dev/synmory/payload/task_state/1.1.0.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": true,
+    "anyOf": [
+      {
+        "required": [
+          "task_id"
+        ]
+      },
+      {
+        "required": [
+          "text"
+        ]
+      },
+      {
+        "required": [
+          "summary"
+        ]
+      },
+      {
+        "required": [
+          "state"
+        ]
+      },
+      {
+        "required": [
+          "status"
+        ]
+      }
+    ],
+    "description": "Current task state, active goal context, open questions, and next actions. Bounded lifecycle: working memory is checkpointed, not kept forever (retention_class ephemeral is the norm). Temporal semantics: revision time is the checkpoint time.",
+    "properties": {
+      "constraints": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "context": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "dependencies": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "goal_id": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "importance": {
+        "maximum": 1,
+        "minimum": 0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "next_actions": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "note": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "open_questions": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "progress": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "state": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "status": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "summary": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "tags": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "task_id": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "text": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "type": "object"
+  }
+}

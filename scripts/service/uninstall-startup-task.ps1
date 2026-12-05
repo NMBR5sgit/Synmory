@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Remove the UAMI startup task and stop the host.
+    Remove the Synmory startup task and stop the host.
 
 .DESCRIPTION
     Removes the scheduled task only. It never deletes the data directory or
@@ -12,7 +12,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$taskName = "UAMI Memory Host"
+$taskName = "Synmory Memory Host"
 
 if (-not $ConfirmMachineChange) {
     throw "Refusing to change machine state. Re-run with -ConfirmMachineChange."

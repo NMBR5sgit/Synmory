@@ -3,9 +3,9 @@ from __future__ import annotations
 import pytest
 
 from conftest import procedure_payload
-from uami.canonical import iso_after
-from uami.errors import InvalidHandle, InvalidQuery, NotFound
-from uami.identity import agent_actor
+from synmory.canonical import iso_after
+from synmory.errors import InvalidHandle, InvalidQuery, NotFound
+from synmory.identity import agent_actor
 
 
 def test_exact_identifier_match(core, agent_a, agent_b) -> None:
@@ -18,7 +18,7 @@ def test_exact_identifier_match(core, agent_a, agent_b) -> None:
 
 def test_exact_text_match(core, agent_a, agent_b) -> None:
     core.retain(agent_a, "procedure", procedure_payload())
-    result = core.search(agent_b, "Safely restart the UAMI MCP server")
+    result = core.search(agent_b, "Safely restart the Synmory MCP server")
     assert result["results"]
     assert "exact_text_match" in result["results"][0]["retrieval_reason"]["basis"]
 

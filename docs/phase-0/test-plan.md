@@ -66,7 +66,7 @@ Result: **99 passed in 10.64 s**.
 | Adapters | `test_adapter_cli.py` | 6 framework descriptors; OpenCode/Kiro JSON fragments, Codex TOML parses, Claude/Hermes commands |
 | Readiness gate | `scripts/acceptance/readiness_gate.py` | corrupt scratch outbox + real MCP stdio client: retain refused `service_not_ready`, status `ready: false`, `SYNC_BLOCKED_LOCAL_CORRUPTION` (7/7) |
 | Cold boot | `scripts/acceptance/post_reboot_check.py` | 13/13 after a real reboot; SYSTEM task ran at boot; fresh `ONLINE_READY` host; OpenCode/Hermes/Claude/Kiro reconnected |
-| Benchmark | `uami bench --iterations 100` | recorded in `docs/benchmarks.md` |
+| Benchmark | `synmory bench --iterations 100` | recorded in `docs/benchmarks.md` |
 
 ### Not yet executed (do not count as passing)
 

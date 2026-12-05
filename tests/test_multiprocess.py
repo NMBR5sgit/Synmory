@@ -14,7 +14,7 @@ import sys
 import textwrap
 from pathlib import Path
 
-from uami.core import MemoryCore
+from synmory.core import MemoryCore
 
 REPO = Path(__file__).resolve().parents[1]
 SRC = REPO / "src"
@@ -23,8 +23,8 @@ WORKER = textwrap.dedent(
     """
     import sys
 
-    from uami.core import MemoryCore
-    from uami.identity import agent_actor
+    from synmory.core import MemoryCore
+    from synmory.identity import agent_actor
 
     data_dir, actor_id, count = sys.argv[1], sys.argv[2], int(sys.argv[3])
     core = MemoryCore.open(data_dir, create=False)
