@@ -1,18 +1,31 @@
 # Installation
 
-Phase 1.0 installs a per-user service plus MCP stdio servers. It does **not**
-open a network port. The Windows boot-start task is registered on this
-machine; its cold-boot proof still requires a reboot.
+Synmory installs in **two tiers**. There is one shared store per machine; the
+first agent installs the **engine**, every later agent installs only its own
+**plugin**.
+
+| Tier | Command | Who runs it | What it does |
+|---|---|---|---|
+| **Engine** | `synmory install-engine` | **Human, guided** | Prompts for the storage location, creates the shared store, writes the machine registration record, prints supervisor steps |
+| **Agent plugin** | `synmory install-agent --framework <label>` | **Agent, non-interactive** | Reads the registration record, discovers the shared store, emits one MCP descriptor for that framework |
+
+Neither tier opens a network port; agents connect over MCP stdio. `synmory init`
+is a compatibility alias for the engine install. `synmory unregister` removes
+the registration record (not the store).
 
 ## Requirements
 
-- Windows 11 (tested build `10.0.26300`).
-- Python 3.13 (3.12+ per `pyproject.toml`).
+- Windows 10/11, macOS 13+, or a modern Linux distro (any of the three).
+- Python 3.12+ (3.13 tested).
 - A local fixed disk for the data root. Network shares, mapped drives, and
   cloud-synced folders are refused for the live SQLite WAL store.
 - At least 64 MB free at the data root for the write probe.
 
-## 1. Create the environment
+## Stage 1 — Engine install (human, guided)
+
+### 1.1 Create the environment
+
+**Windows:**
 
 ```powershell
 cd <install-dir>
@@ -20,110 +33,251 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e .
 ```
 
-## 2. Choose the data directory
+**Linux / macOS:**
 
-The installer **asks**. There is no default and no fallback.
+```sh
+cd <install-dir>
+python3 -m venv .venv
+.venv/bin/pip install -e .
+```
+
+The editable install provides the `synmory` console script on the venv PATH.
+The commands below use the direct form (`python -m synmory ...`); either works.
+
+### 1.2 Run the guided install
 
 ```powershell
-.\.venv\Scripts\python.exe -m synmory init
+python -m synmory install-engine
 # Select the persistent Synmory data directory (absolute path, local fixed disk):
 ```
 
-Non-interactive equivalent:
+The command **asks**. There is no default and no fallback: a missing
+configuration must fail loudly rather than create a second, hidden store
+(ADR-0003). Non-interactive equivalent (CI, scripted machines):
 
 ```powershell
-.\.venv\Scripts\python.exe -m synmory init --data-dir "<data-root>"
+python -m synmory install-engine --data-dir "<data-dir>"
 # or set SYNMORY_DATA_DIR once for the account
 ```
 
-`init` is idempotent: it creates the documented layout, writes
-`config/synmory.json`, preserves an existing installation id and creation time,
-and never deletes existing data.
+`install-engine` is idempotent: it creates the documented layout, writes
+`config/synmory.json`, preserves an existing installation id and creation
+time, and never deletes existing data. It also registers the engine on the
+machine (next section) and prints platform-specific supervisor instructions.
 
-## 3. Verify
+### 1.3 Verify
+
+After registration, every command resolves the store without `--data-dir`:
 
 ```powershell
-.\.venv\Scripts\python.exe -m synmory status --data-dir "<data-root>"
-.\.venv\Scripts\python.exe -m synmory demo   --data-dir "<data-root>"
+python -m synmory status
+python -m synmory demo
 ```
 
 Expected: `ready: true`, journal mode `wal`, and a demo with
 `"passed": true`. Running the demo twice creates additional demo records; it
 does not reset the store.
 
-## 4. Connect an agent
+## Engine registration record
 
-Emit a descriptor:
+`install-engine` (and its alias `init`) writes a small pointer file so later
+agent installs can find the store **without a human, without a listener, and
+with the engine process down** — discovery is a plain local file read.
 
-```powershell
-.\.venv\Scripts\python.exe -m synmory agent-bootstrap `
-  --framework opencode `
-  --data-dir "<data-root>" `
-  --agent-id "agent:opencode" `
-  --write adapters/opencode/synmory.json
+| Platform | Registration file | Override |
+|---|---|---|
+| Windows | `%LOCALAPPDATA%\synmory\engine.json` | `SYNMORY_REGISTRATION_DIR` |
+| macOS | `~/Library/Application Support/synmory/engine.json` | `SYNMORY_REGISTRATION_DIR` |
+| Linux | `$XDG_STATE_HOME/synmory/engine.json` (default `~/.local/state/synmory/engine.json`) | `SYNMORY_REGISTRATION_DIR` or `XDG_STATE_HOME` |
+
+Contents:
+
+```json
+{
+  "schema": "synmory.registration.v1",
+  "installation_id": "<uuidv7, shared with config/synmory.json>",
+  "data_dir": "<data-dir>",
+  "host": "<hostname>",
+  "registered_at": "<iso-8601>"
+}
 ```
 
-The descriptor contains the exact command, working directory, and
-environment, plus a client-specific `client_hint`.
+The record tells an installer *where* the store is and nothing more; it confers
+no authority and carries no credentials. Re-running `install-engine` refreshes
+the record and preserves the existing installation id. `synmory unregister`
+removes the record (agents then fall back to `--data-dir`/`SYNMORY_DATA_DIR`
+or fail loudly; the store itself is untouched).
 
-Supported labels: `opencode`, `hermes`, `claude`, `codex`, `kiro`, `generic`.
+## Stage 2 — Agent plugin install (agent, non-interactive)
 
-| Client | Where Synmory goes |
+```powershell
+python -m synmory install-agent --framework opencode
+python -m synmory install-agent --framework claude --agent-id "agent:claude" --write ./descriptor.json
+```
+
+- **Never prompts.** It discovers `<data-dir>` from the registration record.
+- **Fails loudly instead of guessing:** with no engine registered it exits
+  with the engine-install instructions; if the registered store is missing it
+  reports the mismatch. It never creates a second store.
+- `--framework` labels: `opencode`, `hermes`, `claude`, `codex`, `kiro`,
+  `cursor`, `gemini`, `windsurf`, `cline`, `zed`, `generic`.
+- `--data-dir` remains available as an explicit override for edge cases.
+
+The emitted descriptor contains the exact server command, working directory,
+and environment, a client-specific `client_hint`, and an `engine` block
+recording what discovery found:
+
+```json
+{
+  "schema": "synmory.adapter.v1",
+  "client": "opencode",
+  "server": { "...": "..." },
+  "client_hint": { "config_path": "...", "merge": { "mcp": { "synmory": { "...": "..." } } } },
+  "engine": {
+    "discovered": true,
+    "data_dir": "<data-dir>",
+    "registration_file": "<registration record path>",
+    "registration": { "schema": "synmory.registration.v1", "...": "..." }
+  }
+}
+```
+
+### Applying the `client_hint`
+
+Back up each client config first. Never remove the client's existing servers.
+
+| Framework | Apply |
 |---|---|
-| OpenCode | `~/.config/opencode/opencode.json` → `mcp.synmory` |
-| Hermes | `~/AppData/Local/hermes/config.yaml` → `mcp_servers.synmory` (via `hermes mcp add`; answer `Y` to enable tools) |
-| Claude Code | user scope in `~/.claude.json` (via `claude mcp add -s user`) |
-| Codex | `~/.codex/config.toml` → `[mcp_servers.synmory]` |
-| Kiro | `~/.kiro/settings/mcp.json` → `mcpServers.synmory` |
+| OpenCode | merge `client_hint.merge` into `~/.config/opencode/opencode.json` |
+| Hermes | run `client_hint.command` (answer `Y` when prompted to enable tools) |
+| Claude Code | run `client_hint.command` (user scope) |
+| Codex | append `client_hint.toml` to `~/.codex/config.toml` |
+| Kiro / Cursor / Windsurf / Cline / Gemini | merge `client_hint.merge` into the JSON file at `client_hint.config_path` |
+| Zed | merge `client_hint.merge` into `~/.config/zed/settings.json` (under `context_servers`) |
+| Generic | feed `client_hint.stdio` to the client's MCP configuration |
 
-The server entry is keyed as `synmory` in every client config; that key is an
-internal identifier preserved during the branding transition (the project was
-formerly UAMI).
+Verify after applying: restart the client, then call `memory_status` in a real
+session and confirm it returns the agent's identity and `ONLINE_READY`.
 
-Run `agent-bootstrap --framework <label>` and either merge its JSON fragment,
-append its TOML block, or run its management command. Back up each client
-config first. Never remove the client's existing servers.
+## Boot-start supervisor (engine)
 
-**Verification status on this machine (2026-12-01, after a real reboot):**
-OpenCode `memory_status` passed on a new boot id; Hermes `mcp test synmory`
-connected in 1452 ms with 9 tools; Claude Code reports `Connected`; Kiro's
-interactive `memory_status` returned `agent:kiro`, `ONLINE_READY`. Codex is
-configured and enabled, but its interactive session is blocked by no Codex
-credits on this account.
+The supervisor runs `synmory host` — recovery plus a heartbeat — without an
+interactive login. It does **not** serve MCP; each client launches its own
+stdio server against the same WAL database. Since the engine is registered,
+`--data-dir` may be omitted and the store is resolved from the registration
+record; pass it explicitly to pin a known location.
 
-## 5. Boot-start service
+### Windows
 
-`scripts/service/` contains install/uninstall/status scripts for a Windows
-startup task. On this machine the task `Synmory Memory Host` is registered as
-SYSTEM (ServiceAccount, Highest, AtStartup) and **validated at cold boot**:
-it ran at `13:23:17` after boot `13:22:49`, and the host process was owned by
-`NT AUTHORITY\SYSTEM` with `ONLINE_READY`.
+`scripts/service/install-startup-task.ps1` registers a boot-start scheduled
+task. It changes machine state and refuses to run unless the operator passes
+`-ConfirmMachineChange`; run it in an **elevated** shell, by the owner, while
+present at the machine:
 
-Re-verify after any reboot:
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\service\install-startup-task.ps1 -DataDir "<data-dir>" -ConfirmMachineChange
+```
+
+The task `Synmory Memory Host` runs `synmory host` as SYSTEM at startup with
+restart-on-failure. After any reboot, re-verify:
 
 ```powershell
 Get-ScheduledTask -TaskName "Synmory Memory Host"
-Get-Content "<data-root>\diagnostics\host.json"
-.\.venv\Scripts\python.exe -m synmory status --data-dir "<data-root>"
+python -m synmory status
+Get-Content "<data-dir>\diagnostics\host.json"
 ```
 
 The task must show a boot trigger and a recent run, and `host.json` must say
-`ONLINE_READY`. MCP readiness must be false until recovery completes. Record
-the result in `PROGRESS.md`.
+`ONLINE_READY`. MCP readiness must be false until recovery completes.
+
+### Linux (systemd)
+
+Write `/etc/systemd/system/synmory.service`:
+
+```ini
+[Unit]
+Description=Synmory memory host (engine supervisor)
+After=local-fs.target
+
+[Service]
+Type=simple
+User=<owner>
+WorkingDirectory=<install-dir>
+ExecStart=<install-dir>/.venv/bin/python -m synmory host --data-dir <data-dir>
+Restart=on-failure
+RestartSec=1
+
+[Install]
+WantedBy=default.target
+```
+
+Then:
+
+```sh
+sudo systemctl daemon-reload
+sudo systemctl enable --now synmory
+systemctl status synmory
+python -m synmory status
+```
+
+### macOS (launchd)
+
+Write `~/Library/LaunchAgents/io.synmory.host.plist`:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>io.synmory.host</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string><install-dir>/.venv/bin/python</string>
+    <string>-m</string>
+    <string>synmory</string>
+    <string>host</string>
+    <string>--data-dir</string>
+    <string><data-dir></string>
+  </array>
+  <key>WorkingDirectory</key><string><install-dir></string>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string><data-dir>/diagnostics/host.stdout.log</string>
+  <key>StandardErrorPath</key><string><data-dir>/diagnostics/host.stderr.log</string>
+</dict>
+</plist>
+```
+
+Then:
+
+```sh
+launchctl load ~/Library/LaunchAgents/io.synmory.host.plist
+launchctl print gui/$(id -u)/io.synmory.host
+python -m synmory status
+```
 
 ## Upgrade
 
-1. Stop the service and any MCP clients.
+1. Stop the supervisor and any MCP clients.
 2. Back up the data root (copy, not move).
 3. Install the new code.
-4. Run `synmory status`; migrations are forward-only and recorded in
+4. Re-run `synmory install-engine --data-dir <data-dir>` (idempotent: it
+   refreshes the store config and the registration record, preserves the
+   installation id, never deletes data).
+5. Run `synmory status`; migrations are forward-only and recorded in
    `schema_migrations`.
-5. Run `synmory demo` and the test suite.
-6. If recovery fails, keep the data directory, restore the copy, and report
+6. Run `synmory demo` and the test suite.
+7. If recovery fails, keep the data directory, restore the copy, and report
    the exact failure. Never delete the store to "fix" an upgrade.
 
 ## Uninstall
 
-Removing the code does not remove data. Delete `SYNMORY_DATA_DIR` only with an
-explicit, separate owner decision. There is no deletion workflow in Phase
-1.0, and backups would still contain copies even if records were tombstoned.
+1. Remove the supervisor:
+   - Windows: `scripts/service/uninstall-startup-task.ps1`
+   - Linux: `sudo systemctl disable --now synmory && sudo rm /etc/systemd/system/synmory.service`
+   - macOS: `launchctl unload ~/Library/LaunchAgents/io.synmory.host.plist`
+2. `synmory unregister` — removes the registration record so later installs
+   fail loudly instead of pointing at a removed store.
+3. Removing the code does **not** remove data. Delete `<data-dir>` only with an
+   explicit, separate owner decision; backups may still contain copies even if
+   records were tombstoned.
