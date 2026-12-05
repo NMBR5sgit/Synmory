@@ -1,9 +1,12 @@
-# UAMI — Unified Agent Memory Infrastructure
+# Synmory
 
-Standalone, model-independent, agent-agnostic persistent memory and
+**One shared memory. Every agent learns instantly.**
+
+Synmory (formerly **UAMI** — Unified Agent Memory Infrastructure) is a
+standalone, model-independent, agent-agnostic persistent memory and
 collective-knowledge infrastructure for autonomous agents.
 
-This repository is the **independent UAMI project**. It is not AgentWiki and
+This repository is the **independent Synmory project**. It is not AgentWiki and
 does not depend on AgentWiki code, data, configuration, or services.
 
 - Target architecture: `UAMI_Master_Technical_Specification` **v1.5**
@@ -12,9 +15,10 @@ does not depend on AgentWiki code, data, configuration, or services.
 
 ## Status
 
-**Phase 1.0 falsification slice — engineering work passes; cold boot and
-Kiro are proven; Codex interactive proof is blocked by account credits, and
-owner gate signatures remain.**
+**Phase 0 is APPROVED and Phase 1.0 is ACCEPTED (owner, 2026-12-01). Cold boot
+and Kiro are proven; Codex is recorded as config-verified only (no credits);
+machine-level power loss, backup restore drill, 24 h soak, and the adversarial
+benchmark remain open. Phase 1.1 is NOT AUTHORIZED.**
 
 Implemented and test-evidenced: one canonical SQLite store (WAL +
 `synchronous=FULL`), UUIDv7 records, append-only revisions, provenance,
@@ -25,7 +29,7 @@ sequence and corruption quarantine, a 12-state availability machine, MCP
 stdio, CLI, and a heartbeat supervisor.
 
 **Proven on 2026-12-01:** cold boot with no interactive login — the SYSTEM
-`UAMI Memory Host` task started at boot and wrote a fresh `ONLINE_READY`
+`Synmory Memory Host` task started at boot and wrote a fresh `ONLINE_READY`
 heartbeat. OpenCode, Hermes, Claude Code, and Kiro reconnected after the
 reboot; Kiro also called `memory_status` from a real session.
 
@@ -42,10 +46,10 @@ blocked until the owner records the remaining acceptance decision.
   after a real reboot; SYSTEM host started at boot
 - `python scripts/acceptance/readiness_gate.py` → `"all_passed": true`
   (7/7 checks; failed recovery keeps `ready: false` and refuses writes)
-- `python -m uami demo --data-dir <root>` → agent A stores a procedure,
+- `python -m synmory demo --data-dir <root>` → agent A stores a procedure,
   agent B retrieves and applies it, `"passed": true` (19/19 checks; also run
   against the real `<data-root>` root)
-- `python -m uami bench --iterations 100` → retain p95 **5.054 ms**,
+- `python -m synmory bench --iterations 100` → retain p95 **5.054 ms**,
   context p95 **24.976 ms** (targets 50 ms / 300 ms)
 
 Details: `PROGRESS.md`, `docs/benchmarks.md`, `docs/phase-0/test-plan.md`.
@@ -57,13 +61,13 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e .
 
 # The installer asks for the data directory. There is no default.
-.\.venv\Scripts\python.exe -m uami init
+.\.venv\Scripts\python.exe -m synmory init
 
-.\.venv\Scripts\python.exe -m uami status --data-dir "<data-root>"
-.\.venv\Scripts\python.exe -m uami demo   --data-dir "<data-root>"
+.\.venv\Scripts\python.exe -m synmory status --data-dir "<data-root>"
+.\.venv\Scripts\python.exe -m synmory demo   --data-dir "<data-root>"
 
 # Emit an MCP stdio descriptor for a client.
-.\.venv\Scripts\python.exe -m uami agent-bootstrap --framework opencode `
+.\.venv\Scripts\python.exe -m synmory agent-bootstrap --framework opencode `
   --data-dir "<data-root>" --agent-id "agent:opencode"
 ```
 
@@ -97,7 +101,7 @@ instead of assuming one (ADR-0003).
 │   └── phase-0/                # plan, matrix, risks, tests, dispositions
 ├── schemas/                    # published JSON Schema 2020-12
 ├── scripts/service/            # startup-task scripts (task registered on this machine)
-├── src/uami/                   # implementation
+├── src/synmory/                   # implementation
 └── tests/                      # executed suites
 ```
 
@@ -105,7 +109,7 @@ instead of assuming one (ADR-0003).
 
 Not a transcript archive, a document wiki, a vector-search wrapper, or a
 Markdown-first store. Markdown and any human-facing UI are optional
-interfaces, never the canonical data model. UAMI does not replace an
+interfaces, never the canonical data model. Synmory does not replace an
 agent's context window, does not store every conversation by default, and
 does not claim consciousness.
 

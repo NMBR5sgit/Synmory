@@ -11,9 +11,9 @@ Summary: **20 complete · 9 partial · 13 missing/deferred (later phase)**.
 
 | ID | Requirement | Location | Status | Evidence | Risk | Phase |
 |---|---|---|---|---|---|---|
-| CM-01 | Shared record envelope | `src/uami/schema.py` | complete | `tests/test_schema.py` | model churn | 1.0 |
-| CM-02 | UUIDv7 record + operation IDs | `src/uami/ids.py` | complete | `tests/test_ids.py` | ordering bugs | 1.0 |
-| CM-03 | Per-client monotonic sequence | `src/uami/outbox.py` | complete | `tests/test_outbox.py` (80 threads) | duplicate/lost ops | 1.0 |
+| CM-01 | Shared record envelope | `src/synmory/schema.py` | complete | `tests/test_schema.py` | model churn | 1.0 |
+| CM-02 | UUIDv7 record + operation IDs | `src/synmory/ids.py` | complete | `tests/test_ids.py` | ordering bugs | 1.0 |
+| CM-03 | Per-client monotonic sequence | `src/synmory/outbox.py` | complete | `tests/test_outbox.py` (80 threads) | duplicate/lost ops | 1.0 |
 | CM-04 | Schema compatibility contract | `schema.py` | complete | `test_schema.py` (major/feature rejection, optionals preserved) | silent misinterpretation | 1.0 |
 | CM-05 | Append-only revisions | `core.py`, `storage.py` | complete | `test_core.py`, `test_crash.py` | history loss | 1.0 |
 | CM-06 | Provenance / attribution | `core.py`, envelope | complete | `test_core.py`, e2e provenance check | forged origin | 1.0 |
@@ -50,7 +50,7 @@ Summary: **20 complete · 9 partial · 13 missing/deferred (later phase)**.
 | CM-37 | OpenAPI contract | — | deferred | Phase 2 | drift | 2 |
 | CM-38 | JSON Schema contracts | `schemas/` | complete | exported + equality-tested | incompatible change | 1.0 |
 | CM-39 | Threat model | `docs/security/threat-model.md` | complete | written with residual gaps | unassessed risk | 1.0 |
-| CM-40 | Startup lifecycle acceptance | `tests/test_crash.py`, `test_service.py` | partial | process kill/reopen proven; cold boot not run | release gate | 1.0 |
+| CM-40 | Startup lifecycle acceptance | `tests/test_crash.py`, `test_service.py` | partial | process kill/reopen proven; cold boot proven 2026-12-01; machine-level power loss not run | release gate | 1.0 |
 | CM-41 | 24 h storage soak + crash/concurrency | — | missing | concurrency tested, soak not run | untested durability | 1.1 |
 | CM-42 | Advanced impact analysis | — | deferred | explicitly deferred by v1.5 | scope creep | 3+ |
 

@@ -4,17 +4,17 @@ from pathlib import Path
 
 import pytest
 
-from uami.config import (
+from synmory.config import (
     classify_storage,
     ensure_layout,
     resolve_data_dir,
     validate_data_dir,
 )
-from uami.errors import DataDirError
+from synmory.errors import DataDirError
 
 
 def test_missing_configuration_never_falls_back(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("UAMI_DATA_DIR", raising=False)
+    monkeypatch.delenv("SYNMORY_DATA_DIR", raising=False)
     with pytest.raises(DataDirError) as excinfo:
         resolve_data_dir()
     assert "no default store" in str(excinfo.value)
@@ -26,12 +26,12 @@ def test_relative_path_is_rejected() -> None:
 
 
 def test_explicit_path_wins(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    monkeypatch.setenv("UAMI_DATA_DIR", str(tmp_path / "env"))
+    monkeypatch.setenv("SYNMORY_DATA_DIR", str(tmp_path / "env"))
     assert resolve_data_dir(tmp_path / "explicit") == tmp_path / "explicit"
 
 
 def test_environment_is_used(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    monkeypatch.setenv("UAMI_DATA_DIR", str(tmp_path / "env"))
+    monkeypatch.setenv("SYNMORY_DATA_DIR", str(tmp_path / "env"))
     assert resolve_data_dir() == tmp_path / "env"
 
 

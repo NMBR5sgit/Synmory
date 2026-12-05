@@ -1,21 +1,30 @@
-# UAMI Project Charter
+# Synmory Project Charter
 
 Binding constraints for this repository. Derived from the UAMI Master
 Technical Specification **v1.5** and Master Implementation Prompt **v1.5**.
 
 ## Identity
 
-UAMI is a **standalone** project. It has its own repository, codebase,
-configuration namespace (`UAMI_DATA_DIR`), data environment, tests, release
+Synmory is a **standalone** project. It has its own repository, codebase,
+configuration namespace (`SYNMORY_DATA_DIR`), data environment, tests, release
 history, and roadmap. It is not a rename, branch, continuation, or
 replacement of any other project.
+
+**Naming.** Synmory was previously named **UAMI** (Unified Agent Memory
+Infrastructure). The 2026-12-01 change was branding only. The 2026-12-02
+identity migration completed the rename: the `synmory` package and CLI, the
+MCP server `synmory`, `SYNMORY_*` environment variables, `synmory.db`, and
+the "Synmory Memory Host" startup task are the current identity. Transitional
+test-installation details remain: the `<data-root>` data root, the
+repository folder name, and the specification artifact names above.
+Historical documents keep UAMI where they record what happened.
 
 ## Hard boundaries
 
 1. **No AgentWiki coupling.** AgentWiki source, repository structure,
    schemas, storage paths, workflows, data, and services are out of scope.
    Reference material may be used only when separately supplied and only
-   as ideas, with any adoption recorded as a UAMI decision.
+   as ideas, with any adoption recorded as a Synmory decision.
 2. **One authoritative logical memory environment.** No per-agent
    authoritative databases. Clients are thin.
 3. **Remote by service, never by shared database files.** Remote clients
@@ -62,7 +71,7 @@ replacement of any other project.
 
 ## Data boundary
 
-- Canonical persistent data lives under the owner-selected `UAMI_DATA_DIR`.
+- Canonical persistent data lives under the owner-selected `SYNMORY_DATA_DIR`.
 - Application binaries and data are separate.
 - SQLite WAL must never live on SMB/NFS or another unsupported filesystem.
 - Temporary caches may live outside the root only where platform

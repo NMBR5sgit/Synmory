@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import pytest
 
-from uami.bench import percentile, run_bench
-from uami.core import MemoryCore
-from uami.identity import agent_actor
+from synmory.bench import percentile, run_bench
+from synmory.core import MemoryCore
+from synmory.identity import agent_actor
 
 
 @pytest.mark.slow

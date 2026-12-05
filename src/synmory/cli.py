@@ -1,0 +1,1351 @@
+"""Command line interface.
+
+``synmory init`` is the installation entry point and deliberately asks for the
+persistent data directory when it is not supplied. There is no hidden default
+and no fallback store (ADR-0003).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sqlite3
+import sys
+from copy import deepcopy
+from pathlib import Path
+from typing import Any, Sequence
+
+from . import __version__
+from .bench import run_bench
+from .canonical import now_iso
+from .config import data_dir_info, ensure_layout, resolve_data_dir
+from .core import MemoryCore
+from .demo import run_demo
+from .errors import SynmoryError
+from .identity import agent_actor, human_actor
+from .ids import uuid7_str
+from .mcp_server import run_stdio
+from .providers import (
+    BUILTIN_PROVIDERS,
+    PROVIDER_SLOTS,
+    load_providers,
+    save_providers,
+)
+from .schema import RECORD_SCHEMA, RECORD_TYPES, SCHEMA_VERSION
+from .service import HeartbeatHost, open_service
+from .storage import Store
+
+
+def _prompt_for_data_dir() -> str:
+    if not sys.stdin.isatty():
+        raise SynmoryError(
+            "no data directory supplied. Pass --data-dir or set SYNMORY_DATA_DIR. "
+            "Synmory never chooses a default store."
+        )
+    entered = input(
+        "Select the persistent Synmory data directory (absolute path, "
+        "local fixed disk): "
+    ).strip()
+    if not entered:
+        raise SynmoryError("a data directory is required")
+    return entered
+
+
+def _data_dir(args: argparse.Namespace, *, prompt: bool = False) -> Path:
+    value = getattr(args, "data_dir", None) or os.environ.get("SYNMORY_DATA_DIR")
+    if not value:
+        if not prompt:
+            raise SynmoryError(
+                "SYNMORY_DATA_DIR is not configured; pass --data-dir or set the "
+                "environment variable"
+            )
+        value = _prompt_for_data_dir()
+    if prompt:
+        print(f"Synmory data directory: {value}", file=sys.stderr)
+    return resolve_data_dir(value)
+
+
+def _emit(value: Any) -> None:
+    print(json.dumps(value, indent=2, sort_keys=True, ensure_ascii=False))
+
+
+# --- commands --------------------------------------------------------------
+
+
+def cmd_init(args: argparse.Namespace) -> int:
+    root = _data_dir(args, prompt=True)
+    ensure_layout(root)
+    config_path = root / "config" / "synmory.json"
+    existing: dict[str, Any] = {}
+    if config_path.exists():
+        try:
+            existing = json.loads(config_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            existing = {}
+    config = {
+        "data_dir": str(root),
+        "schema_version": SCHEMA_VERSION,
+        "installation_id": existing.get("installation_id") or uuid7_str(),
+        "created_at": existing.get("created_at") or now_iso(),
+        "updated_at": now_iso(),
+        "prompted_for_data_dir": bool(
+            existing.get("prompted_for_data_dir", not getattr(args, "data_dir", None))
+        ),
+    }
+    config_path.write_text(json.dumps(config, indent=2, sort_keys=True), encoding="utf-8")
+
+    core = MemoryCore.open(root)
+    try:
+        health = core.status()
+    finally:
+        core.close()
+    _emit(
+        {
+            "status": "initialized",
+            "data_dir": str(root),
+            "config": str(config_path),
+            "migrations_applied": core.store.applied_migrations,
+            "ready": health["ready"],
+            "storage": data_dir_info(root),
+        }
+    )
+    return 0 if health["ready"] else 1
+
+
+def cmd_status(args: argparse.Namespace) -> int:
+    root = _data_dir(args)
+    core = MemoryCore.open(root, create=False)
+    try:
+        status = core.status()
+        status["installation"] = _read_config(root)
+        doc, problems = load_providers(root)
+        status["providers"] = {"document": doc, "problems": problems}
+    finally:
+        core.close()
+    _emit(status)
+    return 0 if status["ready"] else 1
+
+
+def cmd_serve(args: argparse.Namespace) -> int:
+    root = _data_dir(args)
+    service = open_service(root, client_id=args.client_id)
+    if not service.ready:
+        print(
+            json.dumps(service.health(), indent=2, sort_keys=True), file=sys.stderr
+        )
+        print(
+            "synmory: service is not ready; MCP readiness stays false",
+            file=sys.stderr,
+        )
+    try:
+        run_stdio(service)
+    finally:
+        service.stop()
+    return 0
+
+
+def cmd_host(args: argparse.Namespace) -> int:
+    root = _data_dir(args)
+    service = open_service(root, client_id=args.client_id)
+    host = HeartbeatHost(
+        service,
+        interval_seconds=args.interval,
+        stop_file=Path(args.stop_file) if args.stop_file else None,
+    )
+    try:
+        payload = host.run(max_beats=1 if args.once else None)
+    finally:
+        service.stop()
+    _emit(payload)
+    return 0 if payload.get("ready") else 1
+
+
+def cmd_demo(args: argparse.Namespace) -> int:
+    root = _data_dir(args)
+    service = open_service(root, client_id="demo-client")
+    try:
+        agent_a = agent_actor(
+            "agent:demo-a", framework="synmory-demo", model="deterministic"
+        )
+        agent_b = agent_actor(
+            "agent:demo-b", framework="synmory-demo", model="deterministic"
+        )
+        result = run_demo(
+            service.core, agent_a=agent_a, agent_b=agent_b, outbox=service.outbox
+        )
+        result["service_state"] = service.state
+    finally:
+        service.stop()
+    _emit(result)
+    return 0 if result["passed"] else 1
+
+
+def cmd_confirm(args: argparse.Namespace) -> int:
+    root = _data_dir(args)
+    core = MemoryCore.open(root, create=False)
+    try:
+        owner = human_actor(args.human_id, display_name="Owner")
+        result = core.revise(
+            owner,
+            args.id,
+            authority="user_confirmed",
+            reason=args.reason or "owner confirmation",
+            expected_revision=args.expected_revision,
+        )
+        _emit(result)
+    finally:
+        core.close()
+    return 0
+
+
+def cmd_bench(args: argparse.Namespace) -> int:
+    root = _data_dir(args)
+    bench_root = root / "bench"
+    if args.full:
+        import shutil
+
+        from .bench import run_full_bench
+
+        if args.loaded:
+            # Loaded mode benchmarks the EXISTING store at the data dir: it
+            # must never wipe or recreate data (identical-data comparison
+            # across storage devices).
+            full_root = root
+            core = MemoryCore.open(full_root, create=False)
+            out_name = "loaded-benchmark.json"
+        else:
+            # Reproducibility: the full bench measures a corpus of known size,
+            # so it always starts from a fresh store (same rule as
+            # --adversarial).
+            full_root = bench_root / "full"
+            if full_root.exists():
+                shutil.rmtree(full_root)
+            core = MemoryCore.open(full_root)
+            out_name = "full-benchmark.json"
+        try:
+            # Loaded mode derives the actor's namespaces from the store so
+            # permission-safe targets exist on any populated store; corpus
+            # mode only needs shared + bench.
+            namespaces = {"shared", "bench"}
+            if args.loaded:
+                namespaces |= {
+                    str(doc.get("namespace_id", ""))
+                    for doc in core.store.iter_live_docs()
+                } - {""}
+            actor = agent_actor(
+                "agent:bench-full",
+                framework="synmory-bench",
+                namespaces=frozenset(namespaces),
+            )
+            result = run_full_bench(
+                core,
+                actor,
+                corpus_size=None if args.loaded else args.corpus,
+                iterations=args.iterations,
+            )
+        finally:
+            core.close()
+        # Persist the raw JSON next to the bench store for publication.
+        bench_root.mkdir(parents=True, exist_ok=True)
+        out = bench_root / out_name
+        out.write_text(json.dumps(result, indent=2), encoding="utf-8")
+        result["published_json"] = str(out)
+        _emit(result)
+        return 0
+    if args.adversarial:
+        import shutil
+
+        from .adversarial import run_adversarial_suite
+
+        # The suite ends on a deliberately tampered store, so it must always
+        # start from a fresh one.
+        adv_root = bench_root / "adversarial"
+        if adv_root.exists():
+            shutil.rmtree(adv_root)
+        core = MemoryCore.open(adv_root)
+        try:
+            result = run_adversarial_suite(core)
+        finally:
+            core.close()
+        _emit(result)
+        return 0 if result["all_passed"] else 1
+    core = MemoryCore.open(bench_root)
+    try:
+        actor = agent_actor(
+            "agent:bench",
+            framework="synmory-bench",
+            namespaces=frozenset({"shared", "bench"}),
+        )
+        result = run_bench(core, actor, iterations=args.iterations)
+    finally:
+        core.close()
+    _emit(result)
+    return 0 if result["within_targets"] else 1
+
+
+def cmd_outbox(args: argparse.Namespace) -> int:
+    from .outbox import Outbox
+
+    root = _data_dir(args)
+    with Outbox(root / "sync" / "outbox.db", args.client_id) as outbox:
+        if args.action == "validate":
+            result = outbox.validate()
+        elif args.action == "pending":
+            result = {"pending": outbox.pending(args.limit), "stats": outbox.stats()}
+        elif args.action == "enqueue":
+            result = outbox.enqueue(
+                args.op_type,
+                payload={"note": args.note} if args.note else {},
+                agent_id=args.agent_id,
+            )
+        else:  # pragma: no cover - argparse restricts choices
+            raise SynmoryError(f"unknown outbox action {args.action}")
+    _emit(result)
+    return 0 if result.get("ok", True) else 1
+
+
+# Phase 5 (P5-1, §20): the adapter contract moved into the synmory.adapter
+# SDK package. These re-exports keep the CLI surface (and existing tests)
+# stable; the authoritative implementation is src/synmory/adapter/contract.py.
+from .adapter import (  # noqa: E402
+    ADAPTER_FRAMEWORKS,
+    ADAPTER_SCHEMA_VERSION,
+    CLIENT_CONFIG_PATHS,
+    build_descriptor,
+    onboarding_bundle,
+    run_conformance,
+    validate_descriptor,
+    verify_server,
+)
+
+adapter_descriptor = build_descriptor
+
+
+def cmd_agent_bootstrap(args: argparse.Namespace) -> int:
+    root = _data_dir(args)
+    descriptor = adapter_descriptor(
+        args.framework,
+        root,
+        agent_id=args.agent_id,
+        namespaces=args.namespaces,
+    )
+    _emit(descriptor)
+    if args.write:
+        target = Path(args.write)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(
+            json.dumps(descriptor, indent=2, sort_keys=True), encoding="utf-8"
+        )
+        print(f"wrote adapter descriptor: {target}", file=sys.stderr)
+    return 0
+
+
+def cmd_adapter(args: argparse.Namespace) -> int:
+    if args.adapter_command == "bootstrap":
+        return cmd_agent_bootstrap(args)
+    if args.adapter_command == "onboard":
+        bundle = onboarding_bundle(
+            args.framework,
+            _data_dir(args),
+            agent_id=args.agent_id,
+            namespaces=args.namespaces,
+        )
+        _emit(bundle)
+        if args.write:
+            target = Path(args.write)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(
+                json.dumps(bundle, indent=2, sort_keys=True), encoding="utf-8"
+            )
+            print(f"wrote onboarding bundle: {target}", file=sys.stderr)
+        return 0
+    if args.adapter_command == "conform":
+        descriptor = build_descriptor(
+            args.framework,
+            _data_dir(args),
+            agent_id=args.agent_id,
+            namespaces=args.namespaces,
+        )
+        report = run_conformance(descriptor, timeout=args.timeout)
+        _emit(report)
+        return 0 if report.get("ok") else 1
+    raise SynmoryError(f"unknown adapter command {args.adapter_command}")
+
+
+def cmd_a2a(args: argparse.Namespace) -> int:
+    """Run the optional A2A service (§13.3: disabled unless configured)."""
+    from .a2a import is_a2a_enabled, run_a2a_service
+
+    if args.a2a_action != "serve":
+        raise SynmoryError(f"unknown a2a action {args.a2a_action}")
+    if not is_a2a_enabled():
+        raise SynmoryError(
+            "A2A is disabled by default (§13.3); set SYNMORY_A2A=1 to enable "
+            "and retry"
+        )
+    root = _data_dir(args)
+    host = args.host
+    if not _is_loopback_host(host):
+        raise SynmoryError(
+            "non-loopback A2A binding is owner-gated "
+            "(OWNER_AUTHORIZATION.md); only 127.0.0.1/localhost/::1 is "
+            "allowed"
+        )
+    return run_a2a_service(root, host=host, port=args.port)
+
+
+def cmd_schema_export(args: argparse.Namespace) -> int:
+    target = Path(args.out)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    payload = getattr(args, "payload", None)
+    if payload is None:
+        document = RECORD_SCHEMA
+    elif payload == "all":
+        from .payloads import all_payload_schema_docs
+
+        document = all_payload_schema_docs()
+    else:
+        from .payloads import payload_schema_doc
+
+        document = payload_schema_doc(payload)
+    target.write_text(
+        json.dumps(document, indent=2, sort_keys=True), encoding="utf-8"
+    )
+    print(f"wrote {target}", file=sys.stderr)
+    return 0
+
+
+def cmd_backup(args: argparse.Namespace) -> int:
+    from .backup import create_backup, restore_backup, verify_backup
+
+    if args.action == "create":
+        root = _data_dir(args)
+        backup_root = Path(args.dest).expanduser().resolve()
+        result = create_backup(root, backup_root)
+    elif args.action == "verify":
+        result = verify_backup(Path(args.backup).expanduser())
+    else:  # restore
+        result = restore_backup(
+            Path(args.backup).expanduser(),
+            Path(args.target).expanduser(),
+            overwrite=args.overwrite,
+        )
+    _emit(result)
+    return 0 if result.get("ok", result.get("verified", True)) else 1
+
+
+def cmd_portable(args: argparse.Namespace) -> int:
+    """Phase 7 (P7-2): portable export/import."""
+    from .portable import export_portable, import_portable, verify_bundle
+
+    if args.portable_action == "export":
+        root = _data_dir(args)
+        bundle = Path(args.bundle).expanduser().resolve()
+        result = export_portable(root, bundle)
+    elif args.portable_action == "verify":
+        result = verify_bundle(Path(args.bundle).expanduser())
+    else:  # import
+        result = import_portable(
+            Path(args.bundle).expanduser(),
+            Path(args.target).expanduser(),
+            overwrite=args.overwrite,
+        )
+    _emit(result)
+    return 0 if result.get("ok", result.get("verified", True)) else 1
+
+
+def cmd_lifecycle(args: argparse.Namespace) -> int:
+    """Phase 3 (P3-5): lifecycle transitions, retention, and deletion (CM-24)."""
+    root = _data_dir(args)
+    core = MemoryCore.open(root, create=False)
+    try:
+        if args.action == "transition":
+            actor = human_actor(args.human_id)
+            result = core.transition(
+                actor,
+                args.id,
+                args.to,
+                reason=args.reason,
+            )
+        elif args.action == "delete":
+            actor = human_actor(args.human_id)
+            result = core.delete_request(
+                actor,
+                args.id,
+                reason=args.reason,
+                erasure_level=args.erasure_level,
+            )
+        elif args.action == "enforce":
+            result = core.enforce_retention(now=args.now)
+        else:  # deletions
+            result = {
+                "pending": core.pending_erasures(),
+                "ledger": core.store.deletion_rows(),
+                "known_backups": core.store.known_backups(),
+            }
+    finally:
+        core.close()
+    _emit(result)
+    return 0
+
+
+def cmd_doctor(args: argparse.Namespace) -> int:
+    root = _data_dir(args)
+    report: dict[str, Any] = {
+        "python": sys.version.split()[0],
+        "sqlite": sqlite3.sqlite_version,
+        "schema_version": SCHEMA_VERSION,
+        "data_dir_present": root.exists(),
+    }
+    if root.exists():
+        core = MemoryCore.open(root, create=False)
+        try:
+            report["core"] = core.status()
+        finally:
+            core.close()
+    if root.exists():
+        from .watchdog import check_heartbeat
+
+        report["watchdog"] = check_heartbeat(root)
+    _emit(report)
+    return 0 if report.get("core", {}).get("ready") else 1
+
+
+def cmd_admin(args: argparse.Namespace) -> int:
+    """Phase 7 (P7-5, §16): administration report / diagnostic bundle."""
+    from .admin import admin_report, export_diagnostics
+
+    root = _data_dir(args)
+    if args.admin_action == "report":
+        report = admin_report(
+            root,
+            client_id=args.client_id,
+            stale_after_seconds=args.stale_after,
+        )
+        _emit(report)
+        # 0 = clean; 1 = problems reported (degraded, not crashed).
+        return 0 if not report["problems"] else 1
+    if args.admin_action == "diagnose":
+        if not args.out:
+            print(
+                "diagnose requires --out <dir> for the bundle", file=sys.stderr
+            )
+            return 2
+        receipt = export_diagnostics(
+            root, args.out, client_id=args.client_id
+        )
+        _emit(receipt)
+        return 0 if not receipt["report_problems"] else 1
+    return 2  # unreachable: argparse choices enforce report|diagnose
+
+
+def cmd_watchdog(args: argparse.Namespace) -> int:
+    from .watchdog import watchdog
+
+    root = _data_dir(args)
+    report = watchdog(
+        root,
+        stale_after_seconds=args.stale_after,
+        restart=args.restart,
+    )
+    _emit(report)
+    return 0 if report["ok"] else 1
+
+
+def cmd_hypothesis(args: argparse.Namespace) -> int:
+    """Cross-domain hypothesis generation (P6-3, §20)."""
+    from .hypotheses import compare_patterns, propose_hypothesis
+
+    root = _data_dir(args)
+    core = MemoryCore.open(root)
+    try:
+        if args.hypothesis_command == "compare":
+            report = compare_patterns(core.store, args.a, args.b)
+        else:
+            actor = agent_actor(args.agent_id, framework="cli")
+            evidence = [e.strip() for e in args.evidence.split(",") if e.strip()]
+            report = propose_hypothesis(
+                core,
+                actor,
+                args.statement,
+                evidence,
+                conditions=args.conditions.split(",")
+                if args.conditions
+                else None,
+                expected_outcome=args.expected_outcome,
+            )
+    finally:
+        core.close()
+    _emit(report)
+    return 0
+
+
+def cmd_capability(args: argparse.Namespace) -> int:
+    """Capability calibration (P6-4, §20)."""
+    from .calibration import capability_summary
+
+    root = _data_dir(args)
+    core = MemoryCore.open(root)
+    try:
+        if args.capability_command == "summary":
+            report = capability_summary(core, args.actor_id, model=args.model)
+        else:
+            report = core.calibration_report()
+    finally:
+        core.close()
+    _emit(report)
+    return 0
+
+
+def cmd_collective(args: argparse.Namespace) -> int:
+    """Advanced collective learning (P6-7, §20)."""
+    from .collective import detect_common_problems, propose_generalized_lesson
+
+    root = _data_dir(args)
+    core = MemoryCore.open(root)
+    try:
+        if args.collective_command == "detect":
+            report = detect_common_problems(
+                core,
+                min_agents=args.min_agents,
+                overlap_threshold=args.threshold,
+                limit=args.limit,
+            )
+        else:
+            actor = agent_actor(args.agent_id, framework="cli")
+            evidence = [e.strip() for e in args.evidence.split(",") if e.strip()]
+            report = propose_generalized_lesson(
+                core,
+                actor,
+                args.statement,
+                evidence,
+                conditions=[
+                    c.strip() for c in args.conditions.split(",") if c.strip()
+                ]
+                if args.conditions
+                else None,
+                expected_outcome=args.expected_outcome,
+            )
+    finally:
+        core.close()
+    _emit(report)
+    return 0
+
+
+def cmd_view(args: argparse.Namespace) -> int:
+    """Richer materialized mental models (P6-6, §20)."""
+    from .views import synthesize_sections_view, view_freshness_report
+
+    root = _data_dir(args)
+    core = MemoryCore.open(root)
+    try:
+        if args.view_command == "sections":
+            sections = json.loads(args.sections)
+            actor = agent_actor(args.agent_id, framework="cli")
+            report = synthesize_sections_view(
+                core,
+                actor,
+                args.question,
+                sections,
+                namespace_id=args.namespace,
+                scope=args.scope,
+            )
+        else:
+            report = view_freshness_report(core, args.id)
+    finally:
+        core.close()
+    _emit(report)
+    return 0
+
+
+def cmd_artifact(args: argparse.Namespace) -> int:
+    """Multimodal references and extraction (P6-5, §20)."""
+    from .multimodal import BlobStore, register_artifact
+
+    root = _data_dir(args)
+    if args.artifact_command == "register":
+        core = MemoryCore.open(root)
+        try:
+            data = Path(args.file).read_bytes()
+            actor = agent_actor(args.agent_id, framework="cli")
+            report = register_artifact(
+                core,
+                actor,
+                data,
+                mime_type=args.mime,
+                source_name=Path(args.file).name,
+                confidence=args.confidence,
+                namespace_id=args.namespace,
+            )
+        finally:
+            core.close()
+    elif args.artifact_command == "verify":
+        report = BlobStore(root).verify(args.sha256)
+    else:
+        core = MemoryCore.open(root)
+        try:
+            blob_report = BlobStore(root).report()
+            referenced = set()
+            for doc in core.store.iter_live_docs():
+                if doc["record_type"] != "artifact":
+                    continue
+                checksum = (doc.get("payload") or {}).get("checksum")
+                if checksum:
+                    referenced.add(checksum)
+        finally:
+            core.close()
+        report = {
+            **blob_report,
+            "referenced_blob_count": sum(
+                1 for e in blob_report["blobs"] if e["sha256"] in referenced
+            ),
+            "orphan_blobs": [
+                e["sha256"]
+                for e in blob_report["blobs"]
+                if e["sha256"] not in referenced
+            ],
+        }
+    _emit(report)
+    return 0
+
+
+def cmd_meta(args: argparse.Namespace) -> int:
+    """Advanced meta-memory (P6-2, §20)."""
+    from .metamemory import knowledge_gaps, memory_quality_report
+
+    root = _data_dir(args)
+    core = MemoryCore.open(root)
+    try:
+        actor = agent_actor(args.agent_id, framework="cli")
+        if args.meta_command == "gaps":
+            queries = [q.strip() for q in args.queries.split(";") if q.strip()]
+            report = knowledge_gaps(core, actor, queries, limit=args.limit)
+        else:
+            report = memory_quality_report(
+                core.store, actor, as_of=args.as_of, limit=args.limit
+            )
+    finally:
+        core.close()
+    _emit(report)
+    return 0
+
+
+def cmd_causal(args: argparse.Namespace) -> int:
+    """Causal reasoning (P6-1, §20)."""
+    from .causality import generate_causal_hypothesis, trace_causal_chain
+
+    root = _data_dir(args)
+    if args.causal_command == "trace":
+        core = MemoryCore.open(root)
+        try:
+            report = trace_causal_chain(
+                core.store,
+                args.id,
+                direction=args.direction,
+                max_depth=args.depth,
+                max_nodes=args.max_nodes,
+            )
+        finally:
+            core.close()
+        _emit(report)
+        return 0
+    core = MemoryCore.open(root)
+    try:
+        actor = agent_actor(args.agent_id, framework="cli")
+        causes = [c.strip() for c in args.causes.split(",") if c.strip()]
+        report = generate_causal_hypothesis(
+            core, actor, args.effect, causes, explanation=args.explanation
+        )
+    finally:
+        core.close()
+    _emit(report)
+    return 0
+
+
+def cmd_providers(args: argparse.Namespace) -> int:
+    """Model/provider registry (P5-4, principle 12)."""
+    root = _data_dir(args)
+    doc, problems = load_providers(root)
+    if args.providers_command == "report":
+        _emit(
+            {
+                "providers": doc,
+                "problems": problems,
+                "supported": BUILTIN_PROVIDERS,
+            }
+        )
+        return 0
+    # set: apply the requested slot/provider/version, then persist. save_
+    # providers validates the whole document and raises SynmoryError (rc 2)
+    # when the registry does not recognize the selection.
+    new_doc = deepcopy(doc)
+    if not isinstance(new_doc.get("slots"), dict):
+        new_doc["slots"] = {}
+    new_doc["slots"][args.slot] = {
+        "provider": args.provider,
+        "version": args.version,
+    }
+    save_providers(root, new_doc)
+    _emit({"providers": new_doc, "saved": True})
+    return 0
+
+
+def cmd_remote(args: argparse.Namespace) -> int:
+    """Run the Phase 2 remote service (Streamable HTTP MCP + sync/admin API)."""
+    root = _data_dir(args)
+    host = args.host
+    if not _is_loopback_host(host):
+        print(
+            "synmory: WARNING: binding to a non-loopback interface exposes the "
+            "remote service beyond this machine. LAN/VPN exposure is owner-gated "
+            "(OWNER_AUTHORIZATION.md item 4) and remains disabled in Phase 2.",
+            file=sys.stderr,
+        )
+    from .remote.app import run_remote_service
+
+    return run_remote_service(root, host=host, port=args.port)
+
+
+def _is_loopback_host(host: str) -> bool:
+    return host in ("127.0.0.1", "localhost", "::1", "[::1]")
+
+
+def _read_config(root: Path) -> dict[str, Any]:
+    path = root / "config" / "synmory.json"
+    if not path.exists():
+        return {}
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+# --- parser ----------------------------------------------------------------
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="synmory",
+        description="Synmory — one shared memory. Every agent learns instantly.",
+    )
+    parser.add_argument("--version", action="version", version=f"synmory {__version__}")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    def with_dir(name: str, help_text: str) -> argparse.ArgumentParser:
+        p = sub.add_parser(name, help=help_text)
+        p.add_argument("--data-dir", help="persistent Synmory data directory")
+        return p
+
+    with_dir("init", "initialize a user-selected data directory")
+    with_dir("status", "report storage and recovery status")
+    with_dir("doctor", "diagnose the local installation")
+
+    watchdog = with_dir("watchdog", "check the host heartbeat for silent worker death (CM-31)")
+    watchdog.add_argument(
+        "--stale-after", type=float, default=90.0,
+        help="heartbeat age in seconds considered stale (default 90)",
+    )
+    watchdog.add_argument(
+        "--restart", action="store_true",
+        help="on stale/missing heartbeat: request stop and relaunch a dead host",
+    )
+
+    admin = with_dir(
+        "admin", "§16 administration report and redacted diagnostic bundle"
+    )
+    admin_actions = admin.add_subparsers(dest="admin_action", required=True)
+    for action_name in ("report", "diagnose"):
+        action = admin_actions.add_parser(
+            action_name,
+            help=(
+                "report: emit the §16 administration report as JSON; "
+                "diagnose: write a redacted diagnostic bundle to --out"
+            ),
+        )
+        action.add_argument("--client-id", default="local-agent")
+        action.add_argument(
+            "--stale-after", type=float, default=90.0,
+            help="heartbeat age in seconds considered stale (default 90)",
+        )
+    admin_actions.choices["diagnose"].add_argument(
+        "--out", help="output directory for the bundle (must not overlap the data root)"
+    )
+
+    serve = with_dir("serve", "run the local MCP server over stdio")
+    serve.add_argument("--client-id", default="local-agent")
+
+    host = with_dir("host", "run the boot-start supervisor and heartbeat")
+    host.add_argument("--client-id", default="local-agent")
+    host.add_argument("--interval", type=float, default=15.0)
+    host.add_argument("--once", action="store_true", help="write one heartbeat and exit")
+    host.add_argument("--stop-file", help="exit when this file appears")
+
+    with_dir("demo", "run the Phase 1.0 agent A to agent B falsification slice")
+
+    confirm = with_dir("confirm", "owner-only confirmation of a memory record")
+    confirm.add_argument("--id", required=True)
+    confirm.add_argument("--human-id", default="human:owner")
+    confirm.add_argument("--reason")
+    confirm.add_argument("--expected-revision", type=int)
+
+    bench = with_dir("bench", "measure provisional Phase 1 budgets")
+    bench.add_argument("--iterations", type=int, default=50)
+    bench.add_argument(
+        "--loaded",
+        action="store_true",
+        help="with --full: benchmark the existing corpus in the store instead "
+        "of building a fresh one (identical-data comparison across devices)",
+    )
+    bench.add_argument(
+        "--full",
+        action="store_true",
+        help="run the Phase 7 full operation matrix (retain/search/context/"
+        "get/history/relate/revise) on a fresh store",
+    )
+    bench.add_argument(
+        "--corpus",
+        type=int,
+        default=300,
+        help="corpus size for the full bench (default 300)",
+    )
+    bench.add_argument(
+        "--adversarial",
+        action="store_true",
+        help="run the adversarial probe suite (CM-35) instead of latency benchmarks",
+    )
+
+    remote = sub.add_parser(
+        "remote", help="Phase 2 remote service (Streamable HTTP MCP + sync/admin)"
+    )
+    remote_sub = remote.add_subparsers(dest="action", required=True)
+    remote_serve = remote_sub.add_parser(
+        "serve", help="run the remote service (OAuth 2.1, loopback-only)"
+    )
+    remote_serve.add_argument("--data-dir", help="persistent Synmory data directory")
+    remote_serve.add_argument(
+        "--port", type=int, default=8765, help="listen port (default 8765)"
+    )
+    remote_serve.add_argument(
+        "--host",
+        default="127.0.0.1",
+        help="listen address; non-loopback is owner-gated (default 127.0.0.1)",
+    )
+
+    outbox = with_dir("outbox", "inspect or exercise the durable local outbox")
+    outbox.add_argument("action", choices=["validate", "pending", "enqueue"])
+    outbox.add_argument("--client-id", default="local-agent")
+    outbox.add_argument("--limit", type=int, default=20)
+    outbox.add_argument("--op-type", default="memory_retain")
+    outbox.add_argument("--note")
+    outbox.add_argument("--agent-id")
+
+    adapter = with_dir("agent-bootstrap", "emit an MCP adapter descriptor")
+    adapter.add_argument(
+        "--framework", choices=list(ADAPTER_FRAMEWORKS), default="generic"
+    )
+    adapter.add_argument("--agent-id", default="agent:local")
+    adapter.add_argument("--namespaces", default="shared")
+    adapter.add_argument("--write", help="write the descriptor to this path")
+
+    adapter_group = sub.add_parser(
+        "adapter", help="adapter SDK: bootstrap, onboard, conform"
+    )
+    adapter_sub = adapter_group.add_subparsers(
+        dest="adapter_command", required=True
+    )
+
+    def with_adapter_dir(name: str, help_text: str) -> argparse.ArgumentParser:
+        p = adapter_sub.add_parser(name, help=help_text)
+        p.add_argument("--data-dir", help="persistent Synmory data directory")
+        return p
+
+    bootstrap_p = with_adapter_dir("bootstrap", "emit an MCP adapter descriptor")
+    bootstrap_p.add_argument(
+        "--framework", choices=list(ADAPTER_FRAMEWORKS), default="generic"
+    )
+    bootstrap_p.add_argument("--agent-id", default="agent:local")
+    bootstrap_p.add_argument("--namespaces", default="shared")
+    bootstrap_p.add_argument("--write", help="write the descriptor to this path")
+
+    onboard_p = with_adapter_dir(
+        "onboard", "emit a full onboarding bundle for an MCP client"
+    )
+    onboard_p.add_argument(
+        "--framework", choices=list(ADAPTER_FRAMEWORKS), default="generic"
+    )
+    onboard_p.add_argument("--agent-id", default="agent:local")
+    onboard_p.add_argument("--namespaces", default="shared")
+    onboard_p.add_argument("--write", help="write the bundle to this path")
+
+    conform_p = with_adapter_dir(
+        "conform", "run the adapter conformance suite against the descriptor"
+    )
+    conform_p.add_argument(
+        "--framework", choices=list(ADAPTER_FRAMEWORKS), default="generic"
+    )
+    conform_p.add_argument("--agent-id", default="agent:conformance")
+    conform_p.add_argument("--namespaces", default="shared")
+    conform_p.add_argument(
+        "--timeout", type=float, default=120.0, help="suite timeout in seconds"
+    )
+
+    a2a = sub.add_parser(
+        "a2a", help="optional A2A agent interop (v1.0.0, disabled by default)"
+    )
+    a2a_sub = a2a.add_subparsers(dest="a2a_action", required=True)
+    a2a_serve = a2a_sub.add_parser(
+        "serve", help="run the A2A service (requires SYNMORY_A2A=1, loopback)"
+    )
+    a2a_serve.add_argument("--data-dir", help="persistent Synmory data directory")
+    a2a_serve.add_argument(
+        "--port", type=int, default=8123, help="listen port (default 8123)"
+    )
+    a2a_serve.add_argument(
+        "--host",
+        default="127.0.0.1",
+        help="listen address; non-loopback is owner-gated (default 127.0.0.1)",
+    )
+
+    providers = sub.add_parser(
+        "providers",
+        help="model/provider registry: report and set (principle 12)",
+    )
+    providers_sub = providers.add_subparsers(
+        dest="providers_command", required=True
+    )
+    report_p = providers_sub.add_parser(
+        "report", help="show the current providers document and problems"
+    )
+    report_p.add_argument("--data-dir", help="persistent Synmory data directory")
+    set_p = providers_sub.add_parser(
+        "set",
+        help="set one slot's provider+version (registry-validated, rc 2 on unknown)",
+    )
+    set_p.add_argument("--data-dir", help="persistent Synmory data directory")
+    set_p.add_argument("--slot", choices=list(PROVIDER_SLOTS), required=True)
+    set_p.add_argument(
+        "--provider",
+        required=True,
+        help="provider name known to the registry for the chosen slot",
+    )
+    set_p.add_argument(
+        "--version", required=True, help="provider version string"
+    )
+
+    causal = sub.add_parser(
+        "causal", help="causal reasoning: trace chains and generate hypotheses"
+    )
+    causal_sub = causal.add_subparsers(dest="causal_command", required=True)
+    trace_p = causal_sub.add_parser(
+        "trace", help="walk causal edges from a record (deterministic)"
+    )
+    trace_p.add_argument("--data-dir", help="persistent Synmory data directory")
+    trace_p.add_argument("--id", required=True, help="anchor record id")
+    trace_p.add_argument(
+        "--direction", choices=["upstream", "downstream"], default="upstream"
+    )
+    trace_p.add_argument("--depth", type=int, default=3)
+    trace_p.add_argument("--max-nodes", type=int, default=50)
+    hyp_p = causal_sub.add_parser(
+        "hypothesize",
+        help="score candidate causes against an effect and retain the explanation",
+    )
+    hyp_p.add_argument("--data-dir", help="persistent Synmory data directory")
+    hyp_p.add_argument("--effect", required=True, help="effect record id")
+    hyp_p.add_argument(
+        "--causes", required=True, help="comma-separated candidate cause ids"
+    )
+    hyp_p.add_argument("--explanation", help="optional human explanation text")
+    hyp_p.add_argument("--agent-id", default="agent:cli")
+
+    meta = sub.add_parser(
+        "meta", help="advanced meta-memory: knowledge gaps and quality report"
+    )
+    meta_sub = meta.add_subparsers(dest="meta_command", required=True)
+    gaps_p = meta_sub.add_parser(
+        "gaps", help="classify topic queries as known / weakly supported / unknown"
+    )
+    gaps_p.add_argument("--data-dir", help="persistent Synmory data directory")
+    gaps_p.add_argument(
+        "--queries", required=True, help="semicolon-separated topic queries"
+    )
+    gaps_p.add_argument("--limit", type=int, default=5)
+    gaps_p.add_argument("--agent-id", default="agent:cli")
+    quality_p = meta_sub.add_parser(
+        "quality", help="structural health of the readable memory"
+    )
+    quality_p.add_argument("--data-dir", help="persistent Synmory data directory")
+    quality_p.add_argument("--agent-id", default="agent:cli")
+    quality_p.add_argument(
+        "--as-of", default=None, help="RFC 3339 timestamp (default now)"
+    )
+    quality_p.add_argument("--limit", type=int, default=2000)
+
+    hyp = sub.add_parser(
+        "hypothesis",
+        help="cross-domain hypothesis generation (compare patterns, propose)",
+    )
+    hyp_sub = hyp.add_subparsers(dest="hypothesis_command", required=True)
+    cmp_p = hyp_sub.add_parser(
+        "compare", help="compare two pattern anchors (§11.5 independence)"
+    )
+    cmp_p.add_argument("--data-dir", help="persistent Synmory data directory")
+    cmp_p.add_argument("--a", required=True, help="pattern anchor record id")
+    cmp_p.add_argument("--b", required=True, help="second pattern anchor record id")
+    prop_p = hyp_sub.add_parser(
+        "propose", help="retain a hypothesis from corroborating evidence"
+    )
+    prop_p.add_argument("--data-dir", help="persistent Synmory data directory")
+    prop_p.add_argument("--statement", required=True, help="hypothesis statement")
+    prop_p.add_argument(
+        "--evidence", required=True, help="comma-separated evidence record ids"
+    )
+    prop_p.add_argument(
+        "--conditions", help="comma-separated conditions under which it holds"
+    )
+    prop_p.add_argument("--expected-outcome")
+    prop_p.add_argument("--agent-id", default="agent:cli")
+
+    capability = sub.add_parser(
+        "capability", help="capability calibration (self-model + Brier)"
+    )
+    cap_sub = capability.add_subparsers(dest="capability_command", required=True)
+    sum_p = cap_sub.add_parser(
+        "summary", help="unified capability + calibration summary for one actor"
+    )
+    sum_p.add_argument("--data-dir", help="persistent Synmory data directory")
+    sum_p.add_argument(
+        "--actor-id", required=True, help="agent or human actor id"
+    )
+    sum_p.add_argument("--model", default=None, help="restrict to one model")
+    cal_p = cap_sub.add_parser(
+        "report", help="raw calibration report (all actors)"
+    )
+    cal_p.add_argument("--data-dir", help="persistent Synmory data directory")
+
+    artifact = sub.add_parser(
+        "artifact", help="multimodal blob store and artifact registration"
+    )
+    art_sub = artifact.add_subparsers(dest="artifact_command", required=True)
+    art_reg_p = art_sub.add_parser(
+        "register", help="store a file as a blob and retain an artifact record"
+    )
+    art_reg_p.add_argument("--data-dir", help="persistent Synmory data directory")
+    art_reg_p.add_argument("--file", required=True, help="file to ingest")
+    art_reg_p.add_argument("--mime", default=None, help="override mime type")
+    art_reg_p.add_argument("--confidence", type=float, default=0.5)
+    art_reg_p.add_argument("--namespace", default="shared")
+    art_reg_p.add_argument("--agent-id", default="agent:cli")
+    art_ver_p = art_sub.add_parser(
+        "verify", help="verify a blob's sha256 identity"
+    )
+    art_ver_p.add_argument("--data-dir", help="persistent Synmory data directory")
+    art_ver_p.add_argument("--sha256", required=True, help="blob digest")
+    art_rep_p = art_sub.add_parser(
+        "report", help="blob store report with orphan detection"
+    )
+    art_rep_p.add_argument("--data-dir", help="persistent Synmory data directory")
+
+    view = sub.add_parser(
+        "view", help="multi-section mental-model views and freshness"
+    )
+    view_sub = view.add_subparsers(dest="view_command", required=True)
+    vsec_p = view_sub.add_parser(
+        "sections",
+        help="synthesize a multi-section view (JSON sections on --sections)",
+    )
+    vsec_p.add_argument("--data-dir", help="persistent Synmory data directory")
+    vsec_p.add_argument("--question", required=True, help="recurring question")
+    vsec_p.add_argument(
+        "--sections",
+        required=True,
+        help='JSON list, e.g. [{"title":"t","summary":"s","inputs":"id1,id2"}]',
+    )
+    vsec_p.add_argument("--scope")
+    vsec_p.add_argument("--namespace", default="shared")
+    vsec_p.add_argument("--agent-id", default="agent:cli")
+    vfresh_p = view_sub.add_parser(
+        "freshness", help="staleness + re-derivation report for a view"
+    )
+    vfresh_p.add_argument("--data-dir", help="persistent Synmory data directory")
+    vfresh_p.add_argument("--id", required=True, help="view record id")
+
+    collective = sub.add_parser(
+        "collective", help="cross-agent learning (detect patterns, propose lessons)"
+    )
+    col_sub = collective.add_subparsers(dest="collective_command", required=True)
+    det_p = col_sub.add_parser(
+        "detect",
+        help="cross-agent common-problem detection with the §11.5 independence check",
+    )
+    det_p.add_argument("--data-dir", help="persistent Synmory data directory")
+    det_p.add_argument("--min-agents", type=int, default=2)
+    det_p.add_argument("--threshold", type=float, default=0.5)
+    det_p.add_argument("--limit", type=int, default=50)
+    les_p = col_sub.add_parser(
+        "lesson",
+        help="propose a generalized lesson as a review record (never auto-applied)",
+    )
+    les_p.add_argument("--data-dir", help="persistent Synmory data directory")
+    les_p.add_argument("--statement", required=True, help="the generalized lesson")
+    les_p.add_argument(
+        "--evidence", required=True, help="comma-separated evidence record ids"
+    )
+    les_p.add_argument(
+        "--conditions", help="comma-separated conditions under which it holds"
+    )
+    les_p.add_argument("--expected-outcome")
+    les_p.add_argument("--agent-id", default="agent:cli")
+
+    schema = sub.add_parser("schema", help="schema utilities")
+    schema_sub = schema.add_subparsers(dest="action", required=True)
+    export = schema_sub.add_parser(
+        "export", help="write the published JSON Schema (envelope or payload)"
+    )
+    export.add_argument(
+        "--payload",
+        choices=[*sorted(RECORD_TYPES), "all"],
+        default=None,
+        help="export a per-type payload schema (or all of them) instead of "
+        "the shared envelope",
+    )
+    export.add_argument(
+        "--out",
+        default=str(Path("schemas") / f"record-envelope-{SCHEMA_VERSION}.json"),
+    )
+
+    backup = sub.add_parser("backup", help="online backup, verify, and restore (CM-32)")
+    backup_sub = backup.add_subparsers(dest="action", required=True)
+    create = backup_sub.add_parser("create", help="snapshot the data root")
+    create.add_argument("--data-dir", help="persistent Synmory data directory")
+    create.add_argument(
+        "--dest",
+        required=True,
+        help="backup root directory (must live outside the data root)",
+    )
+    verify = backup_sub.add_parser("verify", help="verify a backup directory")
+    verify.add_argument("--backup", required=True, help="backup directory to verify")
+    restore = backup_sub.add_parser(
+        "restore", help="restore a verified backup into a data root"
+    )
+    restore.add_argument("--backup", required=True, help="backup directory")
+    restore.add_argument("--target", required=True, help="target data root")
+    restore.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="replace a non-empty target root (never silent)",
+    )
+
+    portable = sub.add_parser(
+        "portable",
+        help="portable export/import with blobs (P7-2)",
+    )
+    portable_sub = portable.add_subparsers(dest="portable_action", required=True)
+    pexp = portable_sub.add_parser(
+        "export", help="snapshot the data root into a verified portable bundle"
+    )
+    pexp.add_argument("--data-dir", help="persistent Synmory data directory")
+    pexp.add_argument(
+        "--bundle",
+        required=True,
+        help="bundle directory (must live outside the data root)",
+    )
+    pver = portable_sub.add_parser("verify", help="verify a portable bundle")
+    pver.add_argument("--bundle", required=True, help="bundle directory")
+    pimp = portable_sub.add_parser(
+        "import", help="import a verified bundle into a data root"
+    )
+    pimp.add_argument("--bundle", required=True, help="bundle directory")
+    pimp.add_argument("--target", required=True, help="target data root")
+    pimp.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="replace a non-empty target root (never silent)",
+    )
+
+    lifecycle = sub.add_parser(
+        "lifecycle",
+        help="lifecycle transitions, retention, and deletion (P3-5, CM-24)",
+    )
+    lifecycle_sub = lifecycle.add_subparsers(dest="action", required=True)
+    trans = lifecycle_sub.add_parser(
+        "transition", help="move a record through the lifecycle states"
+    )
+    trans.add_argument("--data-dir", help="persistent Synmory data directory")
+    trans.add_argument("--id", required=True, help="record id")
+    trans.add_argument("--to", required=True, help="target lifecycle state")
+    trans.add_argument("--reason", default=None, help="reason recorded in the event")
+    trans.add_argument("--human-id", default="human:owner")
+    delete = lifecycle_sub.add_parser(
+        "delete", help="human deletion request (tombstone + erasure, CM-24)"
+    )
+    delete.add_argument("--data-dir", help="persistent Synmory data directory")
+    delete.add_argument("--id", required=True, help="record id")
+    delete.add_argument("--reason", required=True, help="owner-supplied reason")
+    delete.add_argument(
+        "--erasure-level",
+        type=int,
+        default=1,
+        choices=[0, 1, 2],
+        help="0 tombstone only, 1 content erasure, 2 history erasure (default 1)",
+    )
+    delete.add_argument("--human-id", default="human:owner")
+    enforce = lifecycle_sub.add_parser(
+        "enforce", help="tombstone every record whose retention expiry has passed"
+    )
+    enforce.add_argument("--data-dir", help="persistent Synmory data directory")
+    enforce.add_argument(
+        "--now", default=None, help="override the current timestamp (RFC 3339)"
+    )
+    deletions = lifecycle_sub.add_parser(
+        "deletions", help="report the deletion ledger and pending erasures"
+    )
+    deletions.add_argument("--data-dir", help="persistent Synmory data directory")
+
+    return parser
+
+
+_DISPATCH = {
+    "init": cmd_init,
+    "status": cmd_status,
+    "doctor": cmd_doctor,
+    "admin": cmd_admin,
+    "serve": cmd_serve,
+    "host": cmd_host,
+    "demo": cmd_demo,
+    "confirm": cmd_confirm,
+    "bench": cmd_bench,
+    "remote": cmd_remote,
+    "outbox": cmd_outbox,
+    "agent-bootstrap": cmd_agent_bootstrap,
+    "adapter": cmd_adapter,
+    "a2a": cmd_a2a,
+    "providers": cmd_providers,
+    "causal": cmd_causal,
+    "meta": cmd_meta,
+    "hypothesis": cmd_hypothesis,
+    "capability": cmd_capability,
+    "artifact": cmd_artifact,
+    "view": cmd_view,
+    "collective": cmd_collective,
+    "schema": cmd_schema_export,
+    "backup": cmd_backup,
+    "portable": cmd_portable,
+    "lifecycle": cmd_lifecycle,
+}
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    handler = _DISPATCH.get(args.command)
+    if handler is None:
+        parser.error(f"unknown command {args.command}")
+    try:
+        return handler(args)
+    except SynmoryError as exc:
+        print(json.dumps(exc.to_dict(), indent=2), file=sys.stderr)
+        return 2
+    except KeyboardInterrupt:
+        return 130

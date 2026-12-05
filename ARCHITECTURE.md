@@ -1,4 +1,4 @@
-# UAMI Architecture — Phase 1.0
+# Synmory Architecture — Phase 1.0 (formerly UAMI)
 
 This document describes what is actually implemented in this repository at
 the Phase 1.0 falsification gate. Anything later-phase is marked as such and
@@ -21,13 +21,13 @@ merges, deletion/erasure workflows, encryption at rest, and human UI.
  agent (OpenCode / Hermes / any MCP client)
         │  stdio, JSON-RPC
         ▼
- src/uami/mcp_server.py       thin tool surface, no policy of its own
+ src/synmory/mcp_server.py       thin tool surface, no policy of its own
         │
         ▼
- src/uami/service.py          availability state machine + readiness gate
+ src/synmory/service.py          availability state machine + readiness gate
         │                     refuses memory ops until recovery completes
         ▼
- src/uami/core.py             THE authoritative write path and read surface
+ src/synmory/core.py             THE authoritative write path and read surface
         ├── authority.py     ladder; user_confirmed is human-only
         ├── identity.py      actor, namespaces, permission-safe read check
         ├── schema.py        envelope, semver, required_features, JSON Schema
@@ -35,16 +35,16 @@ merges, deletion/erasure workflows, encryption at rest, and human UI.
         └── demo.py          executed A→B falsification slice
         │
         ▼
- src/uami/storage.py          SQLite: records, revisions, relations, events,
+ src/synmory/storage.py          SQLite: records, revisions, relations, events,
         │                     FTS5, handles, telemetry, migrations
         ▼
- <UAMI_DATA_DIR>/database/uami.db   WAL, synchronous=FULL
+ <SYNMORY_DATA_DIR>/database/synmory.db   WAL, synchronous=FULL
 ```
 
 The client-side outbox is deliberately separate:
 
 ```text
- src/uami/outbox.py  ──>  <UAMI_DATA_DIR>/sync/outbox.db
+ src/synmory/outbox.py  ──>  <SYNMORY_DATA_DIR>/sync/outbox.db
 ```
 
 A client must be able to queue a write while the canonical service is
@@ -123,7 +123,7 @@ have a remote endpoint to transition against yet.
   that can launch the server can act as the configured agent actor.
 - Retrieved memory is untrusted **data**. The context renderer says so
   explicitly; nothing in the core executes or follows memory content.
-- Agents cannot assign human-only authority. `uami confirm` is a local CLI
+- Agents cannot assign human-only authority. `synmory confirm` is a local CLI
   action run by the owner, not an agent-callable MCP tool.
 - Namespace, private, restricted, and secret reads are filtered in the core,
   not in the adapter or UI.

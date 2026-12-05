@@ -25,26 +25,26 @@ py -3.13 -m venv .venv
 The installer **asks**. There is no default and no fallback.
 
 ```powershell
-.\.venv\Scripts\python.exe -m uami init
-# Select the persistent UAMI data directory (absolute path, local fixed disk):
+.\.venv\Scripts\python.exe -m synmory init
+# Select the persistent Synmory data directory (absolute path, local fixed disk):
 ```
 
 Non-interactive equivalent:
 
 ```powershell
-.\.venv\Scripts\python.exe -m uami init --data-dir "<data-root>"
-# or set UAMI_DATA_DIR once for the account
+.\.venv\Scripts\python.exe -m synmory init --data-dir "<data-root>"
+# or set SYNMORY_DATA_DIR once for the account
 ```
 
 `init` is idempotent: it creates the documented layout, writes
-`config/uami.json`, preserves an existing installation id and creation time,
+`config/synmory.json`, preserves an existing installation id and creation time,
 and never deletes existing data.
 
 ## 3. Verify
 
 ```powershell
-.\.venv\Scripts\python.exe -m uami status --data-dir "<data-root>"
-.\.venv\Scripts\python.exe -m uami demo   --data-dir "<data-root>"
+.\.venv\Scripts\python.exe -m synmory status --data-dir "<data-root>"
+.\.venv\Scripts\python.exe -m synmory demo   --data-dir "<data-root>"
 ```
 
 Expected: `ready: true`, journal mode `wal`, and a demo with
@@ -56,11 +56,11 @@ does not reset the store.
 Emit a descriptor:
 
 ```powershell
-.\.venv\Scripts\python.exe -m uami agent-bootstrap `
+.\.venv\Scripts\python.exe -m synmory agent-bootstrap `
   --framework opencode `
   --data-dir "<data-root>" `
   --agent-id "agent:opencode" `
-  --write adapters/opencode/uami.json
+  --write adapters/opencode/synmory.json
 ```
 
 The descriptor contains the exact command, working directory, and
@@ -68,20 +68,24 @@ environment, plus a client-specific `client_hint`.
 
 Supported labels: `opencode`, `hermes`, `claude`, `codex`, `kiro`, `generic`.
 
-| Client | Where UAMI goes |
+| Client | Where Synmory goes |
 |---|---|
-| OpenCode | `~/.config/opencode/opencode.json` → `mcp.uami` |
-| Hermes | `~/AppData/Local/hermes/config.yaml` → `mcp_servers.uami` (via `hermes mcp add`; answer `Y` to enable tools) |
+| OpenCode | `~/.config/opencode/opencode.json` → `mcp.synmory` |
+| Hermes | `~/AppData/Local/hermes/config.yaml` → `mcp_servers.synmory` (via `hermes mcp add`; answer `Y` to enable tools) |
 | Claude Code | user scope in `~/.claude.json` (via `claude mcp add -s user`) |
-| Codex | `~/.codex/config.toml` → `[mcp_servers.uami]` |
-| Kiro | `~/.kiro/settings/mcp.json` → `mcpServers.uami` |
+| Codex | `~/.codex/config.toml` → `[mcp_servers.synmory]` |
+| Kiro | `~/.kiro/settings/mcp.json` → `mcpServers.synmory` |
+
+The server entry is keyed as `synmory` in every client config; that key is an
+internal identifier preserved during the branding transition (the project was
+formerly UAMI).
 
 Run `agent-bootstrap --framework <label>` and either merge its JSON fragment,
 append its TOML block, or run its management command. Back up each client
 config first. Never remove the client's existing servers.
 
 **Verification status on this machine (2026-12-01, after a real reboot):**
-OpenCode `memory_status` passed on a new boot id; Hermes `mcp test uami`
+OpenCode `memory_status` passed on a new boot id; Hermes `mcp test synmory`
 connected in 1452 ms with 9 tools; Claude Code reports `Connected`; Kiro's
 interactive `memory_status` returned `agent:kiro`, `ONLINE_READY`. Codex is
 configured and enabled, but its interactive session is blocked by no Codex
@@ -90,7 +94,7 @@ credits on this account.
 ## 5. Boot-start service
 
 `scripts/service/` contains install/uninstall/status scripts for a Windows
-startup task. On this machine the task `UAMI Memory Host` is registered as
+startup task. On this machine the task `Synmory Memory Host` is registered as
 SYSTEM (ServiceAccount, Highest, AtStartup) and **validated at cold boot**:
 it ran at `13:23:17` after boot `13:22:49`, and the host process was owned by
 `NT AUTHORITY\SYSTEM` with `ONLINE_READY`.
@@ -98,9 +102,9 @@ it ran at `13:23:17` after boot `13:22:49`, and the host process was owned by
 Re-verify after any reboot:
 
 ```powershell
-Get-ScheduledTask -TaskName "UAMI Memory Host"
+Get-ScheduledTask -TaskName "Synmory Memory Host"
 Get-Content "<data-root>\diagnostics\host.json"
-.\.venv\Scripts\python.exe -m uami status --data-dir "<data-root>"
+.\.venv\Scripts\python.exe -m synmory status --data-dir "<data-root>"
 ```
 
 The task must show a boot trigger and a recent run, and `host.json` must say
@@ -112,14 +116,14 @@ the result in `PROGRESS.md`.
 1. Stop the service and any MCP clients.
 2. Back up the data root (copy, not move).
 3. Install the new code.
-4. Run `uami status`; migrations are forward-only and recorded in
+4. Run `synmory status`; migrations are forward-only and recorded in
    `schema_migrations`.
-5. Run `uami demo` and the test suite.
+5. Run `synmory demo` and the test suite.
 6. If recovery fails, keep the data directory, restore the copy, and report
    the exact failure. Never delete the store to "fix" an upgrade.
 
 ## Uninstall
 
-Removing the code does not remove data. Delete `UAMI_DATA_DIR` only with an
+Removing the code does not remove data. Delete `SYNMORY_DATA_DIR` only with an
 explicit, separate owner decision. There is no deletion workflow in Phase
 1.0, and backups would still contain copies even if records were tombstoned.

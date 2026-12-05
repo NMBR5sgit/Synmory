@@ -1,8 +1,8 @@
 # Phase 1.0 Report — Falsification Slice
 
-Date: 2026-12-01 · Spec: v1.5 · Status: **engineering slice passes; cold
-boot and Kiro proven; Codex interactive proof blocked by account credits;
-owner gate signatures remain.**
+Date: 2026-12-01 · Spec: v1.5 · Status: **Phase 1.0 ACCEPTED and Phase 0
+APPROVED (owner, 2026-12-01); cold boot and Kiro are proven; Codex recorded as
+config-verified only (R-36).**
 
 ## Question the slice had to answer
 
@@ -137,3 +137,7 @@ leg is blocked by the owner's account:
 
 No gate is waived automatically. Phase 1.1 stays blocked until the owner
 records that decision.
+
+**Resolution (2026-12-01):** the owner chose "Accept config-verified Codex".
+Phase 1.0 is ACCEPTED with R-36 recording the Codex limitation, and the owner
+approved Phase 0 the same day. No gate was waived.
