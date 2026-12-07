@@ -1,0 +1,20 @@
+{
+  "name": "synmory",
+  "version": "0.1.0",
+  "description": "Shared memory for AI agents: one durable store per machine, exposed through the Synmory MCP server.",
+  "mcpServers": {
+    "synmory": {
+      "command": "uvx",
+      "args": [
+        "--from",
+        "synmory @ git+https://github.com/NMBR5sgit/Synmory",
+        "synmory",
+        "serve"
+      ],
+      "env": {
+        "SYNMORY_AGENT_ID": "agent:gemini"
+      }
+    }
+  },
+  "contextFileName": "GEMINI.md"
+}

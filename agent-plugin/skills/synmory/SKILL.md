@@ -1,7 +1,7 @@
 ---
 name: synmory
 description: Use Synmory shared memory — the one durable memory store every agent on this machine reads and writes. Retrieve prior context with memory_context or memory_search before starting work, record durable experience with memory_retain after finishing it, and report retrieval usefulness with memory_feedback. Use whenever past decisions, procedures, or cross-agent knowledge may matter.
-compatibility: Requires the synmory CLI on PATH and a registered Synmory engine on this machine (synmory install-engine). The memory tools are provided by the synmory MCP server declared in this plugin's mcp.json.
+compatibility: Requires a registered Synmory engine on this machine (synmory install-engine). The memory tools are provided by the synmory MCP server the host plugin starts; see the plugin README for launch prerequisites.
 ---
 
 # Synmory shared memory

@@ -41,7 +41,7 @@ blocked until the owner records the remaining acceptance decision.
 
 ## Evidence
 
-- `python -m pytest` → **811 passed**
+- `python -m pytest` → **828 passed**
 - `python scripts/acceptance/post_reboot_check.py` → **all 13 checks passed**
   after a real reboot; SYSTEM host started at boot
 - `python scripts/acceptance/readiness_gate.py` → `"all_passed": true`
@@ -94,6 +94,13 @@ the package at `agent-plugin/` instead — a manifest, one stdio MCP server
 (`synmory serve`, store discovered from the registration record), and a skill.
 See `docs/install.md`.
 
+Agent hosts with their own plugin format get a thin adapter package under
+`plugins/`: **Claude Code** (`plugins/claude-code/`, with the repository root
+doubling as the Claude marketplace) and **Gemini CLI** (`plugins/synmory/`).
+Both launch the engine via `uvx` from the public repo — no local checkout
+needed — and share the same skill, byte-identical to the standard package.
+See `plugins/README.md`.
+
 Application code and persistent data are separate. There is one shared store
 per machine: the engine install registers its data directory on the machine,
 and every agent install reads that registration instead of assuming a
@@ -108,6 +115,8 @@ directory (ADR-0003).
 ├── ARCHITECTURE.md             # implemented design
 ├── adapters/                   # MCP adapter descriptors and limits
 ├── agent-plugin/               # Agent Plugins 1.0 package (open standard)
+├── .claude-plugin/             # Claude marketplace manifest (repo root = marketplace)
+├── plugins/                    # host-native packages: claude-code/, synmory/ (Gemini)
 ├── docs/
 │   ├── 00-charter.md           # binding constraints
 │   ├── data-model.md           # envelope, revisions, authority, temporal

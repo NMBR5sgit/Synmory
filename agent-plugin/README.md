@@ -34,8 +34,10 @@ data directory, no credentials, and never creates a second store.
 Installation, distribution, and enablement are client-managed and outside the
 portable specification. In an Agent Plugins–capable client (Codex, Cursor,
 GitHub Copilot, Kiro, VS Code, …), install this package from the repository or
-from this directory. Frameworks without Agent Plugins support keep using
-`synmory install-agent --framework <label>` descriptors instead.
+from this directory. Hosts with their own plugin format (Claude Code,
+Gemini CLI) have thin adapter packages under [`plugins/`](../plugins/);
+frameworks without either keep using `synmory install-agent --framework
+<label>` descriptors instead.
 
 ## Identity and scope
 
