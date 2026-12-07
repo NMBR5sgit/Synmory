@@ -55,6 +55,10 @@ budgets, and the published P7-1 full + loaded benchmark runs),
 
 ## Quick start (Windows, Linux, macOS — local only)
 
+> **AI agents:** if a human asked you to "install Synmory", follow
+> [AGENTS.md](AGENTS.md) — it tells you exactly how to detect what is
+> already installed and add only your own adapter.
+
 **Stage 1 — Engine (human, guided).** The installer asks for the data
 directory; there is no default:
 
@@ -117,6 +121,7 @@ directory (ADR-0003).
 ```text
 .
 ├── OWNER_AUTHORIZATION.md      # what the agent may do without asking
+├── AGENTS.md                   # install protocol for AI agents
 ├── PROGRESS.md                 # power-loss-safe resume checklist
 ├── ARCHITECTURE.md             # implemented design
 ├── adapters/                   # MCP adapter descriptors and limits
