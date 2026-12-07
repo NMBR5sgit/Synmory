@@ -251,7 +251,12 @@ restart-on-failure), starts it immediately, and verifies the result. The
 elevated child propagates its exit code and writes an `OK` / `FAIL: reason`
 marker file back to the parent, so a silent registration failure is reported
 as `elevation_failed` instead of passing as success (the parent may not be
-able to query the task store itself).
+able to query the task store itself). Verification is layered: the marker,
+then — when the parent cannot see the marker (e.g. a sandboxed shell) — the
+service-side Task Scheduler operational log (`Microsoft-Windows-TaskScheduler/
+Operational`; registration/launch events are positive evidence, and the log
+should be enabled), then the task-store probe. Only when none of these can
+prove the registration does the result degrade to `registered_unverified`.
 
 Manual fallback (repo checkout only), elevated shell, owner present:
 
