@@ -1,0 +1,260 @@
+"""Boot-start supervisor registration: consent gate, elevation, idempotency.
+
+Registering the supervisor changes machine state, so these tests pin the
+owner-consent protocol (explain -> ask -> elevate -> verify) and the
+generated artifacts, without ever touching the real machine: every test
+injects a fake ``run`` for subprocess calls.
+"""
+
+from __future__ import annotations
+
+import json
+import plistlib
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from synmory import cli, supervisor
+
+
+def _proc(cmd, returncode=0, stdout="", stderr=""):
+    return subprocess.CompletedProcess(cmd, returncode, stdout, stderr)
+
+
+class FakeRun:
+    """Records every subprocess call; fakes the supervisor status probe.
+
+    ``status_mode`` mirrors the three probe outcomes: ``ready`` (task exists),
+    ``missing`` (NOT_FOUND), ``denied`` (query blocked by ACLs -> unknown).
+    """
+
+    def __init__(self, registered: bool = False, elevation_rc: int = 0, status_mode: str | None = None):
+        self.registered = registered
+        self.elevation_rc = elevation_rc
+        self.status_mode = status_mode or ("ready" if registered else "missing")
+        self.calls: list[list[str]] = []
+
+    def __call__(self, cmd, **kwargs):
+        cmd = [str(c) for c in cmd]
+        self.calls.append(cmd)
+        joined = " ".join(cmd)
+        if "Get-ScheduledTask" in joined:
+            if self.status_mode == "ready":
+                return _proc(cmd, 0, "STATE:Ready")
+            if self.status_mode == "denied":
+                return _proc(cmd, 0, "ERROR:Access is denied.")
+            return _proc(cmd, 0, "NOT_FOUND")
+        if "launchctl print" in joined:
+            if self.status_mode == "ready":
+                return _proc(cmd, 0, "")
+            if self.status_mode == "denied":
+                return _proc(cmd, 1, "", "some other failure")
+            return _proc(cmd, 1, "", "Could not find service /io.synmory.host")
+        if "systemctl is-enabled" in joined:
+            if self.status_mode == "ready":
+                return _proc(cmd, 0, "enabled")
+            if self.status_mode == "denied":
+                return _proc(cmd, 2, "", "systemctl unavailable")
+            return _proc(cmd, 1, "not-found")
+        if "-Verb" in joined and "RunAs" in joined:
+            if self.elevation_rc == 0:
+                self.registered = True
+                self.status_mode = "ready"  # the task now exists
+            return _proc(cmd, self.elevation_rc)
+        return _proc(cmd, 0)
+
+    @property
+    def elevations(self) -> list[list[str]]:
+        return [c for c in self.calls if any("RunAs" in a for a in c)]
+
+
+# --- generated artifacts -----------------------------------------------------
+
+
+def test_windows_task_script_registers_system_boot_task(tmp_path: Path):
+    script = supervisor.windows_task_script(tmp_path / "store", r"C:\py\python.exe")
+    assert "Register-ScheduledTask" in script
+    assert supervisor.WINDOWS_TASK_NAME in script
+    assert '"SYSTEM"' in script
+    assert "AtStartup" in script
+    assert str(tmp_path / "store") in script
+    assert r"C:\py\python.exe" in script
+    assert "Start-ScheduledTask" in script
+    # The generated script runs only after an explicit owner yes.
+    assert "owner consented" in script
+
+
+def test_windows_elevation_command_uses_uac(tmp_path: Path):
+    cmd = supervisor.windows_elevation_command(tmp_path / "s.ps1")
+    assert cmd[0] == "powershell"
+    assert "-Verb RunAs" in cmd[-1]
+    assert "-File" in cmd[-1]
+    assert str(tmp_path / "s.ps1") in cmd[-1]
+    # The owner answers the UAC prompt; the command never disables it.
+    assert "-NonInteractive" not in cmd[-1]
+
+
+def test_launchd_plist_is_valid_and_points_at_host(tmp_path: Path):
+    raw = supervisor.launchd_plist(tmp_path / "store", "/usr/bin/python3")
+    plist = plistlib.loads(raw.encode("utf-8"))
+    assert plist["Label"] == supervisor.LAUNCHD_LABEL
+    assert plist["ProgramArguments"][-3:] == ["host", "--data-dir", str(tmp_path / "store")]
+    assert plist["RunAtLoad"] is True
+
+
+def test_systemd_unit_points_at_host(tmp_path: Path):
+    unit = supervisor.systemd_unit(tmp_path / "store", "/usr/bin/python3")
+    assert "ExecStart=/usr/bin/python3 -m synmory host --data-dir" in unit
+    assert f"--data-dir {tmp_path / 'store'}" in unit
+    assert "WantedBy=multi-user.target" in unit
+
+
+# --- consent protocol --------------------------------------------------------
+
+
+def test_already_registered_short_circuits(tmp_path: Path):
+    fake = FakeRun(registered=True)
+    result = supervisor.install_supervisor(tmp_path, yes=True, run=fake)
+    assert result["action"] == "already_registered"
+    assert result["registered"] is True
+    assert fake.elevations == []
+
+
+def test_non_interactive_without_yes_requires_consent(tmp_path: Path):
+    fake = FakeRun(registered=False)
+    result = supervisor.install_supervisor(
+        tmp_path, yes=False, stdin_is_tty=False, run=fake
+    )
+    assert result["action"] == "consent_required"
+    assert result["install_command"] == "synmory install-supervisor --yes"
+    protocol = result["agent_protocol"]
+    assert protocol["ask_owner_first"] is True
+    assert protocol["on_yes"] == "synmory install-supervisor --yes"
+    assert "never" in protocol["never"].lower()
+    # Nothing was elevated: consent comes before any machine change.
+    assert fake.elevations == []
+
+
+def test_interactive_no_answer_declines(tmp_path: Path):
+    fake = FakeRun(registered=False)
+    result = supervisor.install_supervisor(
+        tmp_path, yes=False, stdin_is_tty=True, input_fn=lambda _p: "n", run=fake
+    )
+    assert result["action"] == "declined"
+    assert fake.elevations == []
+
+
+def test_prompt_eof_is_declined_not_a_crash(tmp_path: Path):
+    # An agent pipe that reports as a TTY but carries no input must decline
+    # cleanly instead of raising EOFError.
+    def boom(_prompt: str) -> str:
+        raise EOFError
+
+    fake = FakeRun(registered=False)
+    result = supervisor.install_supervisor(
+        tmp_path, yes=False, stdin_is_tty=True, input_fn=boom, run=fake
+    )
+    assert result["action"] == "declined"
+    assert fake.elevations == []
+
+
+def test_interactive_yes_elevates_then_verifies(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "win32")
+    fake = FakeRun(registered=False)
+    result = supervisor.install_supervisor(
+        tmp_path, yes=True, stdin_is_tty=False, run=fake
+    )
+    assert result["action"] == "registered"
+    assert len(fake.elevations) == 1
+    assert "-Verb RunAs" in fake.elevations[0][-1]
+    # The exact script that ran elevated is reported for audit.
+    assert "Register-ScheduledTask" in result["script"]
+    assert sys.executable in result["script"]
+    assert str(tmp_path) in result["script"]
+
+
+def test_blocked_status_probe_is_unknown_not_missing(tmp_path: Path):
+    # ACLs deny the query (observed on real machines): the probe must report
+    # unknown, so the flow still asks for consent instead of claiming either
+    # "already registered" or "not installed".
+    fake = FakeRun(status_mode="denied")
+    status = supervisor.supervisor_status(run=fake)
+    assert status["registered"] is None
+    result = supervisor.install_supervisor(
+        tmp_path, yes=False, stdin_is_tty=False, run=fake
+    )
+    assert result["action"] == "consent_required"
+    assert fake.elevations == []
+
+
+def test_absent_task_probe_is_missing_not_unknown():
+    # Get-ScheduledTask -ErrorAction Stop raises ObjectNotFound for a missing
+    # task; that means "not registered", not "unknown".
+    class _Absent(FakeRun):
+        def __call__(self, cmd, **kwargs):
+            self.calls.append([str(c) for c in cmd])
+            return _proc(
+                cmd,
+                0,
+                "ERROR:No MSFT_ScheduledTask objects found with property "
+                "'TaskName' equal to 'Synmory Memory Host'.",
+            )
+
+    status = supervisor.supervisor_status(run=_Absent())
+    assert status["registered"] is False
+
+
+def test_elevation_failure_is_reported_honestly(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "win32")
+    # Owner declined the UAC prompt: Start-Process surfaces a failure.
+    fake = FakeRun(registered=False, elevation_rc=1)
+    result = supervisor.install_supervisor(
+        tmp_path, yes=True, stdin_is_tty=False, run=fake
+    )
+    assert result["action"] == "elevation_failed"
+    assert result["registered"] is False
+
+
+# --- CLI surface -------------------------------------------------------------
+
+
+def test_cli_install_supervisor_exit_codes(tmp_path: Path, monkeypatch, capsys):
+    monkeypatch.setattr(
+        cli,
+        "install_supervisor",
+        lambda root, *, yes: {
+            "action": "consent_required",
+            "registered": False,
+            "install_command": "synmory install-supervisor --yes",
+        },
+    )
+    assert cli.main(["install-supervisor", "--data-dir", str(tmp_path)]) == 2
+    out = json.loads(capsys.readouterr().out)
+    assert "summary" in out
+
+    monkeypatch.setattr(
+        cli,
+        "install_supervisor",
+        lambda root, *, yes: {"action": "registered", "label": "x", "registered": True},
+    )
+    assert cli.main(["install-supervisor", "--data-dir", str(tmp_path), "--yes"]) == 0
+
+
+def test_cli_install_engine_reports_supervisor_and_protocol(
+    tmp_path: Path, monkeypatch, capsys
+):
+    monkeypatch.setattr(cli, "supervisor_status", lambda: {"registered": True, "state": "Ready"})
+    monkeypatch.setattr(
+        cli, "install_supervisor", lambda *a, **k: pytest.fail("must not prompt non-TTY")
+    )
+    store = tmp_path / "store"
+    rc = cli.main(["install-engine", "--data-dir", str(store)])
+    assert rc == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["supervisor"]["registered"] is True
+    steps = out["next_steps"]
+    assert "install-supervisor" in steps["install"]
+    assert steps["agent_protocol"]["ask_owner_first"] is True
+    assert "install-supervisor --yes" in steps["agent_protocol"]["on_yes"]

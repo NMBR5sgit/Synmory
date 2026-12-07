@@ -44,6 +44,12 @@ from .registration import (
 from .schema import RECORD_SCHEMA, RECORD_TYPES, SCHEMA_VERSION
 from .service import HeartbeatHost, open_service
 from .storage import Store
+from .supervisor import (
+    agent_protocol,
+    install_supervisor,
+    supervisor_status,
+    supervisor_summary,
+)
 
 
 def _prompt_for_data_dir() -> str:
@@ -127,40 +133,59 @@ def _install_engine(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def _engine_next_steps(data_dir: str) -> dict[str, Any]:
+    protocol = agent_protocol()
     if sys.platform == "win32":
+        install = (
+            "synmory install-supervisor  (asks for consent interactively; "
+            "elevates via UAC, which the owner answers). Agents: explain the "
+            "machine change to the owner, ask, and only on an explicit yes "
+            "run 'synmory install-supervisor --yes'."
+        )
+        verify = (
+            "The task starts immediately and at every boot. After a reboot, "
+            "'synmory status' (no --data-dir needed) and check "
+            f'"{data_dir}\\diagnostics\\host.json" for ONLINE_READY.'
+        )
         return {
             "supervisor": "windows-scheduled-task",
-            "install": (
-                "Run in an elevated PowerShell, at the machine, as the owner:\n"
-                "  powershell -NoProfile -ExecutionPolicy Bypass -File "
-                "scripts\\service\\install-startup-task.ps1 "
-                f'-DataDir "{data_dir}" -ConfirmMachineChange'
-            ),
-            "verify": (
-                "Reboot, then 'synmory status' (no --data-dir needed) and "
-                f'check "{data_dir}\\diagnostics\\host.json" for ONLINE_READY.'
-            ),
+            "install": install,
+            "verify": verify,
+            "agent_protocol": protocol,
         }
     if sys.platform == "darwin":
         return {
             "supervisor": "launchd",
             "install": (
-                "Write ~/Library/LaunchAgents/io.synmory.host.plist (template in "
-                "docs/install.md), then: "
-                "launchctl load ~/Library/LaunchAgents/io.synmory.host.plist"
+                "synmory install-supervisor  (writes the user LaunchAgents "
+                "plist and loads it; no elevation needed)"
             ),
             "verify": (
                 "launchctl print gui/$(id -u)/io.synmory.host and 'synmory status'"
             ),
+            "agent_protocol": protocol,
         }
     return {
         "supervisor": "systemd",
         "install": (
-            "Write /etc/systemd/system/synmory.service (template in docs/install.md), "
-            "then: systemctl daemon-reload && systemctl enable --now synmory"
+            "synmory install-supervisor  (uses sudo; if sudo cannot prompt, "
+            "it prints the exact commands for the owner to run)"
         ),
         "verify": "systemctl status synmory and 'synmory status'",
+        "agent_protocol": protocol,
     }
+
+
+def cmd_install_supervisor(args: argparse.Namespace) -> int:
+    root = _data_dir(args)
+    result = install_supervisor(root, yes=args.yes)
+    result["summary"] = supervisor_summary(result)
+    _emit(result)
+    action = result.get("action")
+    if action in ("registered", "registered_unverified", "already_registered", "declined"):
+        return 0
+    if action == "consent_required":
+        return 2
+    return 1
 
 
 def cmd_init(args: argparse.Namespace) -> int:
@@ -171,6 +196,15 @@ def cmd_init(args: argparse.Namespace) -> int:
 
 def cmd_install_engine(args: argparse.Namespace) -> int:
     result = _install_engine(args)
+    status = supervisor_status()
+    result["supervisor"] = status
+    tty = sys.stdin.isatty()
+    if tty and not status.get("registered"):
+        # Guided flow: offer the machine change right here, with consent.
+        result["supervisor_install"] = install_supervisor(
+            Path(result["data_dir"]), yes=False
+        )
+        result["supervisor"] = supervisor_status()
     result["next_steps"] = _engine_next_steps(result["data_dir"])
     _emit(result)
     return 0 if result["ready"] else 1
@@ -958,6 +992,17 @@ def build_parser() -> argparse.ArgumentParser:
         "init",
         "initialize a user-selected data directory (engine install; kept for compatibility)",
     )
+    inst_sup = with_dir(
+        "install-supervisor",
+        "register the boot-start supervisor (consent-gated; elevates via UAC "
+        "on Windows, which the owner answers)",
+    )
+    inst_sup.add_argument(
+        "--yes",
+        action="store_true",
+        help="skip the interactive consent prompt; use only after the owner "
+        "has explicitly agreed to the machine change",
+    )
     sub.add_parser(
         "unregister", help="remove the machine engine registration record"
     )
@@ -1443,6 +1488,7 @@ def build_parser() -> argparse.ArgumentParser:
 _DISPATCH = {
     "init": cmd_init,
     "install-engine": cmd_install_engine,
+    "install-supervisor": cmd_install_supervisor,
     "install-agent": cmd_install_agent,
     "unregister": cmd_unregister,
     "status": cmd_status,

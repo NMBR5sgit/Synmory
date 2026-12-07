@@ -41,7 +41,7 @@ blocked until the owner records the remaining acceptance decision.
 
 ## Evidence
 
-- `python -m pytest` → **828 passed**
+- `python -m pytest` → **842 passed**
 - `python scripts/acceptance/post_reboot_check.py` → **all 13 checks passed**
   after a real reboot; SYSTEM host started at boot
 - `python scripts/acceptance/readiness_gate.py` → `"all_passed": true`
@@ -72,6 +72,13 @@ python3 -m venv .venv
 .venv/bin/pip install -e .
 .venv/bin/python -m synmory install-engine
 ```
+
+The guided install also covers the boot-start supervisor: on a terminal it
+asks before registering it, and the OS prompt (Windows UAC, Linux sudo) is
+answered by you. Agents get a `consent_required` contract instead of a dumped
+command: explain the machine change, ask the owner, then run
+`synmory install-supervisor --yes` (elevation protocol in
+`OWNER_AUTHORIZATION.md`).
 
 **Stage 2 — Agent plugin (non-interactive).** Reads the engine's registration
 record to find the shared store, then emits this framework's MCP descriptor:
