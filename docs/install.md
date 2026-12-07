@@ -11,7 +11,9 @@ first agent installs the **engine**, every later agent installs only its own
 
 Neither tier opens a network port; agents connect over MCP stdio. `synmory init`
 is a compatibility alias for the engine install. `synmory unregister` removes
-the registration record (not the store).
+the registration record (not the store). Agent clients that support the open
+**Agent Plugins 1.0** standard can install the package at `agent-plugin/`
+instead of a Stage 2 descriptor (see below).
 
 ## Requirements
 
@@ -158,6 +160,34 @@ Back up each client config first. Never remove the client's existing servers.
 
 Verify after applying: restart the client, then call `memory_status` in a real
 session and confirm it returns the agent's identity and `ONLINE_READY`.
+
+## Agent Plugins package (open standard)
+
+For agent clients that speak the open **Agent Plugins 1.0** standard
+(agent-plugins.org), this repository ships a conformant plugin package at
+`agent-plugin/`:
+
+```text
+agent-plugin/
+├── plugin.json    # Agent Plugins manifest (name: synmory)
+├── mcp.json       # one stdio MCP server: synmory serve
+└── skills/
+    └── synmory/
+        └── SKILL.md
+```
+
+The package is a thin adapter over the installed engine (spec §13.1): the MCP
+entry runs `synmory serve` with no arguments, so the store is discovered from
+the machine registration record — the package carries no data directory, no
+credentials, and never creates a second store. Install it through the client's
+own plugin mechanism (client-managed, outside the portable specification);
+prerequisites are a registered engine (Stage 1) and the `synmory` console
+script on the client's PATH.
+
+`python -m pytest tests/test_agent_plugin.py` validates the package against
+the canonical Agent Plugins 1.0.0 schemas vendored under
+`schemas/agent-plugins-1.0.0/`. Frameworks without Agent Plugins support keep
+using `install-agent` descriptors (Stage 2).
 
 ## Boot-start supervisor (engine)
 

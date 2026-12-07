@@ -89,6 +89,11 @@ block, or management command). See `adapters/README.md` and `docs/install.md`
 (two-tier install, registration record, supervisor setup for all three
 platforms).
 
+Agent clients that support the open **Agent Plugins 1.0** standard can install
+the package at `agent-plugin/` instead — a manifest, one stdio MCP server
+(`synmory serve`, store discovered from the registration record), and a skill.
+See `docs/install.md`.
+
 Application code and persistent data are separate. There is one shared store
 per machine: the engine install registers its data directory on the machine,
 and every agent install reads that registration instead of assuming a
@@ -102,6 +107,7 @@ directory (ADR-0003).
 ├── PROGRESS.md                 # power-loss-safe resume checklist
 ├── ARCHITECTURE.md             # implemented design
 ├── adapters/                   # MCP adapter descriptors and limits
+├── agent-plugin/               # Agent Plugins 1.0 package (open standard)
 ├── docs/
 │   ├── 00-charter.md           # binding constraints
 │   ├── data-model.md           # envelope, revisions, authority, temporal
