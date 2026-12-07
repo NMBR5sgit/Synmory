@@ -27,6 +27,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
@@ -220,6 +221,78 @@ def windows_elevation_command(script_path: Path) -> list[str]:
     ]
 
 
+def _read_result_marker(
+    path: Path, *, attempts: int = 3, delay: float = 0.2
+) -> str | None:
+    """Read the elevated child's outcome marker, polling briefly.
+
+    Filesystem visibility across the elevation boundary can lag (and a
+    sandboxed parent shell may not see the child's writes at all); a short
+    poll absorbs flush races before the caller falls back to other evidence.
+    """
+    for i in range(attempts):
+        try:
+            if path.exists():
+                text = path.read_text(encoding="utf-8-sig").strip()
+                if text:
+                    return text
+        except OSError:
+            pass
+        if i + 1 < attempts:
+            time.sleep(delay)
+    return None
+
+
+# Task Scheduler operational-log event IDs that positively prove the task
+# exists: registration/update (106, 140) and instance start/launch (100, 110,
+# 129, 200, 325). Deletion events are never evidence.
+_TASK_POSITIVE_EVENT_IDS = (100, 106, 110, 129, 140, 200, 325)
+
+
+def windows_event_log_evidence(
+    task_name: str,
+    *,
+    window_minutes: int = 10,
+    run: Callable[..., Any] = _run,
+) -> str | None:
+    """Evidence from the Task Scheduler operational log that the task was
+    registered/launched within the window.
+
+    This is the fallback when the elevated child's marker file is not
+    readable by the parent (observed with sandboxed parent shells): the
+    service-side log records registration and launch independently of the
+    parent's file view. Returns a compact evidence string, or None when
+    there is no evidence or the log is disabled/unavailable.
+    """
+    ps = (
+        "$ErrorActionPreference='Stop'; try { "
+        f"$name='{task_name}'; $start=(Get-Date).AddMinutes(-{int(window_minutes)}); "
+        f"$ids=@({','.join(str(i) for i in _TASK_POSITIVE_EVENT_IDS)}); "
+        "$ev=@(Get-WinEvent -FilterHashtable "
+        "@{LogName='Microsoft-Windows-TaskScheduler/Operational'; StartTime=$start} "
+        "-MaxEvents 800 -ErrorAction SilentlyContinue | Where-Object { "
+        "$ids -contains $_.Id -and ([string]$_.Message) -match [regex]::Escape($name) }); "
+        "if ($ev.Count -eq 0) { 'NONE' } else { $ev | Select-Object -First 6 | "
+        "ForEach-Object { $m=((([string]$_.Message) -replace '\\s+',' ')); "
+        "'EVIDENCE: id=' + $_.Id + ' at=' + $_.TimeCreated.ToString('s') + ' ' + "
+        "$m.Substring(0,[Math]::Min(140,$m.Length)) } } "
+        "} catch { 'LOGERR: ' + $_.Exception.Message }"
+    )
+    try:
+        proc = run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
+            timeout=30,
+        )
+    except Exception:
+        return None
+    lines = [
+        ln.strip()
+        for ln in (proc.stdout or "").splitlines()
+        if ln.strip().startswith("EVIDENCE:")
+    ]
+    return "\n".join(lines) if lines else None
+
+
 def launchd_plist(data_dir: Path, python: str) -> str:
     plist = {
         "Label": LAUNCHD_LABEL,
@@ -332,6 +405,8 @@ def install_supervisor(
             return result
 
     result["script"] = None
+    marker: str | None = None
+    evidence: str | None = None
     if platform == "win32":
         work = Path(tempfile.mkdtemp(prefix="synmory-supervisor-"))
         script_path = work / "install-startup-task.ps1"
@@ -344,12 +419,7 @@ def install_supervisor(
             # The elevated child writes its own outcome to the marker file:
             # Start-Process -Wait hides the child's exit code, and a restricted
             # shell may not be able to query the task store afterwards.
-            marker: str | None = None
-            if result_path.exists():
-                try:
-                    marker = result_path.read_text(encoding="utf-8-sig").strip()
-                except OSError:
-                    marker = None
+            marker = _read_result_marker(result_path)
             result["registration_output"] = marker or None
             if marker is not None and marker.startswith("FAIL"):
                 result.update(
@@ -366,9 +436,14 @@ def install_supervisor(
                     or "elevation process failed (owner may have declined UAC)",
                 )
                 return result
-            # rc 0 but no marker: the elevated shell ran yet the child never
-            # reported. Continue to the status probe; the result stays honest
-            # via registered_unverified if the probe cannot see the task.
+            if marker is None:
+                # rc 0 but no marker: the elevated shell ran yet the child
+                # never reported (e.g. a sandboxed parent cannot see the
+                # child's writes). Fall back to the service-side Task
+                # Scheduler operational log before degrading to unverified.
+                evidence = windows_event_log_evidence(WINDOWS_TASK_NAME, run=run)
+                if evidence:
+                    result["registration_output"] = evidence
         finally:
             shutil.rmtree(work, ignore_errors=True)
     elif platform == "darwin":
@@ -426,6 +501,27 @@ def install_supervisor(
 
     verify = supervisor_status(run=run)
     registered = bool(verify.get("registered"))
+    if not registered:
+        # The status probe can be blind (sandboxed shells, ACLs). Independent
+        # proof from the elevation itself upgrades the result honestly:
+        # event-log evidence, or the elevated child's own OK marker (written
+        # only after Register-ScheduledTask and Start-ScheduledTask succeeded).
+        if evidence:
+            registered = True
+            verify = {
+                **verify,
+                "registered": True,
+                "state": verify.get("state") or "event_log_evidence",
+                "evidence": evidence,
+            }
+        elif marker == "OK":
+            registered = True
+            verify = {
+                **verify,
+                "registered": True,
+                "state": verify.get("state") or "elevated_marker",
+                "evidence": "elevated child wrote OK after register+start",
+            }
     result.update(
         action="registered" if registered else "registered_unverified",
         registered=registered,
@@ -474,5 +570,6 @@ __all__ = [
     "supervisor_summary",
     "systemd_unit",
     "windows_elevation_command",
+    "windows_event_log_evidence",
     "windows_task_script",
 ]

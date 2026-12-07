@@ -41,18 +41,22 @@ class FakeRun:
         status_mode: str | None = None,
         marker: str = "OK",
         write_marker: bool = True,
+        event_log_output: str = "NONE",
     ):
         self.registered = registered
         self.elevation_rc = elevation_rc
         self.status_mode = status_mode or ("ready" if registered else "missing")
         self.marker = marker
         self.write_marker = write_marker
+        self.event_log_output = event_log_output
         self.calls: list[list[str]] = []
 
     def __call__(self, cmd, **kwargs):
         cmd = [str(c) for c in cmd]
         self.calls.append(cmd)
         joined = " ".join(cmd)
+        if "Get-WinEvent" in joined:
+            return _proc(cmd, 0, self.event_log_output)
         if "Get-ScheduledTask" in joined:
             if self.status_mode == "ready":
                 return _proc(cmd, 0, "STATE:Ready")
@@ -283,9 +287,9 @@ def test_fail_marker_is_reported_even_with_rc_zero(tmp_path: Path, monkeypatch):
 
 
 def test_missing_marker_with_rc_zero_stays_unverified(tmp_path: Path, monkeypatch):
-    # rc 0 but the child never wrote a marker and the probe cannot see the
-    # task: the result must stay registered_unverified, never a bare
-    # "registered".
+    # rc 0 but the child never wrote a marker, the event log has no evidence,
+    # and the probe cannot see the task: the result must stay
+    # registered_unverified, never a bare "registered".
     monkeypatch.setattr(sys, "platform", "win32")
 
     class _SilentChild(FakeRun):
@@ -302,6 +306,82 @@ def test_missing_marker_with_rc_zero_stays_unverified(tmp_path: Path, monkeypatc
     assert result["action"] == "registered_unverified"
     assert result["registered"] is False
     assert result["registration_output"] is None
+
+
+def test_missing_marker_falls_back_to_event_log_evidence(
+    tmp_path: Path, monkeypatch
+):
+    # Observed live: the parent (sandboxed shell) could not see the elevated
+    # child's OK marker, yet the Task Scheduler service logged the
+    # registration. The event-log fallback must upgrade the result.
+    monkeypatch.setattr(sys, "platform", "win32")
+
+    class _NoMarker(FakeRun):
+        def __call__(self, cmd, **kwargs):
+            self.calls.append([str(c) for c in cmd])
+            if any("RunAs" in str(c) for c in cmd):
+                return _proc(cmd, 0)  # registered per the service log
+            return super().__call__(cmd, **kwargs)
+
+    fake = _NoMarker(registered=False, status_mode="missing")
+    fake.event_log_output = (
+        'EVIDENCE: id=140 at=2026-12-07T15:39:06 User "U" updated Task '
+        'Scheduler task "\\Synmory Memory Host"'
+    )
+    result = supervisor.install_supervisor(
+        tmp_path, yes=True, stdin_is_tty=False, run=fake
+    )
+    assert result["action"] == "registered"
+    assert result["registered"] is True
+    assert result["registration_output"].startswith("EVIDENCE:")
+    assert result["verify"]["registered"] is True
+    assert "evidence" in result["verify"]
+
+
+def test_marker_ok_upgrades_blind_probe(tmp_path: Path, monkeypatch):
+    # The child's OK marker is written only after Register+Start succeeded;
+    # it must outweigh a probe that cannot see the task.
+    monkeypatch.setattr(sys, "platform", "win32")
+
+    class _BlindProbe(FakeRun):
+        def __call__(self, cmd, **kwargs):
+            self.calls.append([str(c) for c in cmd])
+            if "Get-ScheduledTask" in " ".join(str(c) for c in cmd):
+                return _proc(cmd, 0, "NOT_FOUND")  # blind, task is there
+            return super().__call__(cmd, **kwargs)
+
+    fake = _BlindProbe(registered=False)
+    result = supervisor.install_supervisor(
+        tmp_path, yes=True, stdin_is_tty=False, run=fake
+    )
+    assert result["action"] == "registered"
+    assert result["registration_output"] == "OK"
+    assert result["verify"]["registered"] is True
+    assert result["verify"]["state"] == "elevated_marker"
+
+
+def test_windows_event_log_evidence_parsing():
+    def fake_run(output):
+        def run(cmd, **kwargs):
+            return _proc(cmd, 0, output)
+
+        return run
+
+    ev = supervisor.windows_event_log_evidence(
+        "Synmory Memory Host",
+        run=fake_run("EVIDENCE: id=140 at=2026-12-07T15:39:06 updated task\n"),
+    )
+    assert ev is not None and ev.startswith("EVIDENCE:")
+    assert supervisor.windows_event_log_evidence("T", run=fake_run("NONE")) is None
+    assert (
+        supervisor.windows_event_log_evidence("T", run=fake_run("LOGERR: off"))
+        is None
+    )
+
+    def boom(cmd, **kwargs):
+        raise OSError("powershell missing")
+
+    assert supervisor.windows_event_log_evidence("T", run=boom) is None
 
 
 # --- CLI surface -------------------------------------------------------------
