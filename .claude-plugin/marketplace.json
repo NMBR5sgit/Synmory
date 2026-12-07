@@ -1,0 +1,14 @@
+{
+  "name": "synmory",
+  "owner": {
+    "name": "NMBR5sgit",
+    "url": "https://github.com/NMBR5sgit"
+  },
+  "description": "Synmory shared-memory plugin for Claude Code.",
+  "plugins": [
+    {
+      "name": "synmory",
+      "source": "./plugins/claude-code"
+    }
+  ]
+}

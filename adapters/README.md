@@ -90,6 +90,11 @@ at `agent-plugin/` instead of a descriptor: one manifest, one stdio MCP server
 one skill. See `docs/install.md` and `agent-plugin/README.md`; the package is
 validated by `tests/test_agent_plugin.py`.
 
+Hosts with their own plugin format (Claude Code, Gemini CLI) have thin
+adapter packages under `plugins/` — same contract, `uvx`-launched engine,
+shared skill. See `plugins/README.md`; validated by
+`tests/test_host_plugins.py`.
+
 ## Identity and scope
 
 `SYNMORY_AGENT_ID` is the logical agent. A restart should keep the same id and

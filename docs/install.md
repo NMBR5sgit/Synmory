@@ -189,6 +189,32 @@ the canonical Agent Plugins 1.0.0 schemas vendored under
 `schemas/agent-plugins-1.0.0/`. Frameworks without Agent Plugins support keep
 using `install-agent` descriptors (Stage 2).
 
+## Host-native plugin packages
+
+Some major agents ship their own plugin format and do not parse the Agent
+Plugins standard. This repository ships thin adapter packages for them under
+`plugins/` (see `plugins/README.md`):
+
+| Package | Host | Format | Install |
+|---|---|---|---|
+| `plugins/claude-code/` | Claude Code | `.claude-plugin/plugin.json` + `.mcp.json` + skill | `/plugin marketplace add NMBR5sgit/Synmory` then `/plugin install synmory@synmory` (the repo root is the marketplace via `.claude-plugin/marketplace.json`) |
+| `plugins/synmory/` | Gemini CLI | `gemini-extension.json` + `GEMINI.md` + skill | `gemini extensions install <clone-dir>/plugins/synmory` (install from a clone; subdirectory GitHub installs are undocumented) |
+
+All three plugin packages (`agent-plugin/` + the two hosts) share one
+contract: one stdio MCP server that discovers the registered store via
+`synmory serve`, the same memory skill byte-identical across packages, no
+data directory, no credentials, never a second store. The host packages
+launch the engine with `uvx --from "synmory @ git+https://github.com/NMBR5sgit/Synmory"
+synmory serve`, so the prerequisite is a registered engine (Stage 1) plus
+[`uv`](https://docs.astral.sh/uv/) on PATH — no local checkout required.
+
+Verification status (honest): the Claude package and marketplace pass
+`claude plugin validate` (Claude Code v2.1.328) and the `uvx` launch spec was
+smoke-tested end-to-end over MCP on Windows; the Gemini package follows the
+official extension reference but has **not** been live-verified against a
+running Gemini CLI. `python -m pytest tests/test_host_plugins.py` pins the
+manifests, marketplace entry, launcher, and skill parity.
+
 ## Boot-start supervisor (engine)
 
 The supervisor runs `synmory host` — recovery plus a heartbeat — without an

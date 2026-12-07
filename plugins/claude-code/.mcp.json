@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "synmory": {
+      "command": "uvx",
+      "args": [
+        "--from",
+        "synmory @ git+https://github.com/NMBR5sgit/Synmory",
+        "synmory",
+        "serve"
+      ],
+      "env": {
+        "SYNMORY_AGENT_ID": "agent:claude"
+      }
+    }
+  }
+}
