@@ -88,12 +88,16 @@ def gemini_manifest() -> dict:
 # ---------------------------------------------------------------------------
 
 
-def test_claude_package_layout() -> None:
+def test_claude_package_layout(claude_manifest: dict) -> None:
     assert (CLAUDE_DIR / ".claude-plugin" / "plugin.json").is_file()
     assert (CLAUDE_DIR / ".mcp.json").is_file()
     assert (CLAUDE_DIR / "skills" / PLUGIN_NAME / "SKILL.md").is_file()
     entries = {path.name for path in CLAUDE_DIR.iterdir()}
-    assert entries == {".claude-plugin", ".mcp.json", "skills", "README.md"}
+    assert entries == {".claude-plugin", ".mcp.json", "skills", "README.md", "icon.png"}
+    # The manifest's icon must resolve to a real file in the package.
+    icon = claude_manifest.get("icon", "")
+    if icon:
+        assert (CLAUDE_DIR / icon.lstrip("./")).is_file()
     # A CLAUDE.md at the plugin root would be treated as context and warned
     # about by ``claude plugin validate``.
     assert not (CLAUDE_DIR / "CLAUDE.md").exists()

@@ -1,24 +1,26 @@
 # Synmory
 
+![Synmory](docs/brand/synmory-banner.png)
+
 **One shared memory. Every agent learns instantly.**
 
-Synmory (formerly **UAMI** — Unified Agent Memory Infrastructure) is a
-standalone, model-independent, agent-agnostic persistent memory and
-collective-knowledge infrastructure for autonomous agents.
+Synmory is a standalone, model-independent, agent-agnostic persistent memory
+and collective-knowledge infrastructure for autonomous agents.
 
-This repository is the **independent Synmory project**. It is not AgentWiki and
-does not depend on AgentWiki code, data, configuration, or services.
-
-- Target architecture: `UAMI_Master_Technical_Specification` **v1.5**
-- Engineering policy: `UAMI_Master_Implementation_Prompt` **v1.5**
+- Target architecture and engineering policy: see `docs/00-charter.md`
 - Owner authorization model: [OWNER_AUTHORIZATION.md](OWNER_AUTHORIZATION.md)
 
 ## Status
 
-**Phase 0 is APPROVED and Phase 1.0 is ACCEPTED (owner, 2026-12-01). Cold boot
-and Kiro are proven; Codex is recorded as config-verified only (no credits);
-machine-level power loss, backup restore drill, 24 h soak, and the adversarial
-benchmark remain open. Phase 1.1 is NOT AUTHORIZED.**
+**The roadmap is closed: Phases 1.1 through 7 all complete (close-out
+2026-12-04, see `PROGRESS.md` and `docs/phase-7-report.md`).** Full suite
+849 passed; readiness gate 21/21 (including the adversarial suite, 14/14
+probes); agent-to-agent demos 19/19 ×2. The 24 h soak (CM-41) **passed**:
+24.0 h clean, 21,348 records, 0 errors, 23/23 hourly crash + concurrency
+bursts recovered, WAL within budget. Backup/restore verified across drives.
+Cold boot with no interactive login is proven: the SYSTEM
+`Synmory Memory Host` task starts at boot and writes a fresh `ONLINE_READY`
+heartbeat.
 
 Implemented and test-evidenced: one canonical SQLite store (WAL +
 `synchronous=FULL`), UUIDv7 records, append-only revisions, provenance,
@@ -28,16 +30,10 @@ actor-bound opaque handles, cost telemetry, a durable outbox with atomic
 sequence and corruption quarantine, a 12-state availability machine, MCP
 stdio, CLI, and a heartbeat supervisor.
 
-**Proven on 2026-12-01:** cold boot with no interactive login — the SYSTEM
-`Synmory Memory Host` task started at boot and wrote a fresh `ONLINE_READY`
-heartbeat. OpenCode, Hermes, Claude Code, and Kiro reconnected after the
-reboot; Kiro also called `memory_status` from a real session.
-
 **Not yet proven:** an interactive Codex session calling `memory_status`
-(blocked by no Codex credits on this account), machine-level power loss
-(distinct from a clean reboot), backup restore drill, 24 h soak, and the
-adversarial benchmark. See `docs/phase-1.0-report.md`. Phase 1.1 remains
-blocked until the owner records the remaining acceptance decision.
+(blocked by no Codex credits on this account) and a physical power-loss test
+(distinct from the clean reboot and the in-soak crash bursts). See
+`docs/phase-1.0-report.md` and `docs/phase-7-report.md`.
 
 ## Evidence
 
@@ -45,14 +41,17 @@ blocked until the owner records the remaining acceptance decision.
 - `python scripts/acceptance/post_reboot_check.py` → **all 13 checks passed**
   after a real reboot; SYSTEM host started at boot
 - `python scripts/acceptance/readiness_gate.py` → `"all_passed": true`
-  (7/7 checks; failed recovery keeps `ready: false` and refuses writes)
+  (21/21 checks incl. the adversarial suite; failed recovery keeps
+  `ready: false` and refuses writes)
 - `python -m synmory demo --data-dir <root>` → agent A stores a procedure,
   agent B retrieves and applies it, `"passed": true` (19/19 checks; also run
   against a real machine-registered store)
 - `python -m synmory bench --iterations 100` → retain p95 **5.054 ms**,
   context p95 **24.976 ms** (targets 50 ms / 300 ms)
 
-Details: `PROGRESS.md`, `docs/benchmarks.md`, `docs/phase-0/test-plan.md`.
+Details: `PROGRESS.md`, `docs/benchmarks.md` (reference profile, measured
+budgets, and the published P7-1 full + loaded benchmark runs),
+`docs/phase-0/test-plan.md`.
 
 ## Quick start (Windows, Linux, macOS — local only)
 
@@ -126,6 +125,7 @@ directory (ADR-0003).
 ├── plugins/                    # host-native packages: claude-code/, synmory/ (Gemini)
 ├── docs/
 │   ├── 00-charter.md           # binding constraints
+│   ├── brand/                  # brand assets (banner, logo)
 │   ├── data-model.md           # envelope, revisions, authority, temporal
 │   ├── standards.md            # canonical MCP/SDK/contract versions
 │   ├── benchmarks.md           # reference profile + measured budgets
