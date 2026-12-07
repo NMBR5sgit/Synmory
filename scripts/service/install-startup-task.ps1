@@ -10,6 +10,12 @@
     It does NOT serve MCP: each MCP client launches its own stdio server
     process against the same WAL database.
 
+    PREFERRED: `synmory install-supervisor` (or the guided offer inside
+    `synmory install-engine`). It registers this same task behind an explicit
+    owner-consent prompt, elevates via UAC (which the owner answers), uses the
+    resolved interpreter (works without a repo checkout), and verifies the
+    result. This script remains the manual fallback for a repo checkout.
+
     This script changes machine state. It refuses to run unless the operator
     passes -ConfirmMachineChange. It must be run in an elevated shell, by
     the owner, while present at the machine.

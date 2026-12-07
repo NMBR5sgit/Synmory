@@ -81,6 +81,24 @@ ask about anything else.
    or failing.
 6. **Material scope change** — anything the specification does not cover.
 
+## Elevation protocol (owner-stated 2026-12-07)
+
+When a step needs elevated permission (Windows UAC, Linux sudo), the agent
+must not print the command and walk away. It must:
+
+1. **Tell the owner exactly what machine change is coming and why** (for
+   Synmory: `synmory install-supervisor` registers a boot-start task/unit that
+   runs `synmory host` for recovery and heartbeat; no network port).
+2. **Ask whether to proceed.**
+3. **On an explicit yes, launch the elevated process** —
+   `synmory install-supervisor --yes` — and let the OS prompt (UAC / sudo) be
+   answered by the owner. The agent never bypasses, suppresses, or retries
+   around the OS prompt, and never elevates without a recorded yes.
+
+Non-interactive `synmory install-supervisor` calls return `consent_required`
+precisely so agents follow this protocol instead of dumping the raw
+`install-startup-task.ps1` command at the user.
+
 ## Phase-gate signing
 
 Phase completion is an owner decision. The agent proposes; the owner

@@ -223,19 +223,39 @@ stdio server against the same WAL database. Since the engine is registered,
 `--data-dir` may be omitted and the store is resolved from the registration
 record; pass it explicitly to pin a known location.
 
+Registering the supervisor changes machine state, so it is **consent-gated and
+part of the install**, never a silent side effect and never a bare command
+dumped at the user:
+
+- `synmory install-engine` reports the supervisor status (`supervisor` block)
+  and, on an interactive terminal, offers to register it right there
+  (`[y/N]`).
+- `synmory install-supervisor` registers it on demand. On a terminal it asks;
+  non-interactive callers (agents, CI) get a `consent_required` result plus
+  the exact command to run **after** the owner has explicitly agreed:
+  `synmory install-supervisor --yes`.
+- Elevation is always answered by the owner at the OS prompt: **UAC on
+  Windows**, **sudo on Linux**. An agent must explain the machine change, ask,
+  and only on an explicit yes launch the elevated process (the owner-gated
+  elevation protocol in `OWNER_AUTHORIZATION.md`).
+- Registration is idempotent: an existing supervisor is reported, not
+  re-registered.
+
 ### Windows
 
-`scripts/service/install-startup-task.ps1` registers a boot-start scheduled
-task. It changes machine state and refuses to run unless the operator passes
-`-ConfirmMachineChange`; run it in an **elevated** shell, by the owner, while
-present at the machine:
+`synmory install-supervisor` generates the registration script from the
+resolved interpreter (works from a repo checkout **or** a `uvx` install),
+elevates via `Start-Process -Verb RunAs` — the UAC prompt is answered by the
+owner — registers the `Synmory Memory Host` task (SYSTEM, at startup,
+restart-on-failure), starts it immediately, and verifies the result.
+
+Manual fallback (repo checkout only), elevated shell, owner present:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\service\install-startup-task.ps1 -DataDir "<data-dir>" -ConfirmMachineChange
 ```
 
-The task `Synmory Memory Host` runs `synmory host` as SYSTEM at startup with
-restart-on-failure. After any reboot, re-verify:
+After any reboot, re-verify:
 
 ```powershell
 Get-ScheduledTask -TaskName "Synmory Memory Host"
@@ -248,7 +268,11 @@ The task must show a boot trigger and a recent run, and `host.json` must say
 
 ### Linux (systemd)
 
-Write `/etc/systemd/system/synmory.service`:
+`synmory install-supervisor` writes the unit and enables it via `sudo`. It
+probes `sudo -n` first: if sudo cannot prompt (no TTY, no cached credentials)
+it refuses to guess and prints the exact commands for the owner to run.
+
+Manual fallback — write `/etc/systemd/system/synmory.service`:
 
 ```ini
 [Unit]
@@ -278,7 +302,10 @@ python -m synmory status
 
 ### macOS (launchd)
 
-Write `~/Library/LaunchAgents/io.synmory.host.plist`:
+`synmory install-supervisor` writes the user `LaunchAgents` plist and
+`launchctl bootstrap`s it; a user agent needs no elevation.
+
+Manual fallback — write `~/Library/LaunchAgents/io.synmory.host.plist`:
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
