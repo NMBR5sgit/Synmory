@@ -41,7 +41,7 @@ blocked until the owner records the remaining acceptance decision.
 
 ## Evidence
 
-- `python -m pytest` → **842 passed**
+- `python -m pytest` → **846 passed**
 - `python scripts/acceptance/post_reboot_check.py` → **all 13 checks passed**
   after a real reboot; SYSTEM host started at boot
 - `python scripts/acceptance/readiness_gate.py` → `"all_passed": true`

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import plistlib
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -28,12 +29,24 @@ class FakeRun:
 
     ``status_mode`` mirrors the three probe outcomes: ``ready`` (task exists),
     ``missing`` (NOT_FOUND), ``denied`` (query blocked by ACLs -> unknown).
+    A successful elevation also simulates the elevated child: it writes
+    ``self.marker`` to the ``Set-Content -LiteralPath`` target embedded in the
+    generated script, exactly like the real elevated process does.
     """
 
-    def __init__(self, registered: bool = False, elevation_rc: int = 0, status_mode: str | None = None):
+    def __init__(
+        self,
+        registered: bool = False,
+        elevation_rc: int = 0,
+        status_mode: str | None = None,
+        marker: str = "OK",
+        write_marker: bool = True,
+    ):
         self.registered = registered
         self.elevation_rc = elevation_rc
         self.status_mode = status_mode or ("ready" if registered else "missing")
+        self.marker = marker
+        self.write_marker = write_marker
         self.calls: list[list[str]] = []
 
     def __call__(self, cmd, **kwargs):
@@ -62,8 +75,22 @@ class FakeRun:
             if self.elevation_rc == 0:
                 self.registered = True
                 self.status_mode = "ready"  # the task now exists
+                if self.write_marker:
+                    self._write_elevated_marker(joined)
             return _proc(cmd, self.elevation_rc)
         return _proc(cmd, 0)
+
+    def _write_elevated_marker(self, joined: str) -> None:
+        # Find the script the elevation launches, then the marker file the
+        # generated script writes its outcome to.
+        script_match = re.search(r"-File','([^']+)'", joined)
+        if not script_match:
+            return
+        script = Path(script_match.group(1)).read_text(encoding="utf-8")
+        marker_match = re.search(r"Set-Content -LiteralPath '([^']+)' -Value 'OK'", script)
+        if not marker_match:
+            return
+        Path(marker_match.group(1)).write_text(self.marker, encoding="utf-8-sig")
 
     @property
     def elevations(self) -> list[list[str]]:
@@ -94,6 +121,27 @@ def test_windows_elevation_command_uses_uac(tmp_path: Path):
     assert str(tmp_path / "s.ps1") in cmd[-1]
     # The owner answers the UAC prompt; the command never disables it.
     assert "-NonInteractive" not in cmd[-1]
+
+
+def test_windows_task_script_writes_result_marker(tmp_path: Path):
+    marker = tmp_path / "result.txt"
+    script = supervisor.windows_task_script(
+        tmp_path / "store", r"C:\py\python.exe", result_path=marker
+    )
+    assert str(marker) in script
+    assert "-Value 'OK'" in script
+    assert "'FAIL: ' + $_.Exception.Message" in script
+    # Without a marker path the script stays clean (no dangling Set-Content).
+    plain = supervisor.windows_task_script(tmp_path / "store", "py")
+    assert "Set-Content" not in plain
+
+
+def test_windows_elevation_command_propagates_exit_code(tmp_path: Path):
+    cmd = supervisor.windows_elevation_command(tmp_path / "s.ps1")
+    # Start-Process -Wait alone hides the child's exit code; -PassThru plus
+    # an explicit exit makes registration failures visible to the parent.
+    assert "-PassThru" in cmd[-1]
+    assert "exit $p.ExitCode" in cmd[-1]
 
 
 def test_launchd_plist_is_valid_and_points_at_host(tmp_path: Path):
@@ -169,6 +217,8 @@ def test_interactive_yes_elevates_then_verifies(tmp_path: Path, monkeypatch):
     assert result["action"] == "registered"
     assert len(fake.elevations) == 1
     assert "-Verb RunAs" in fake.elevations[0][-1]
+    # The elevated child's marker is surfaced for audit.
+    assert result["registration_output"] == "OK"
     # The exact script that ran elevated is reported for audit.
     assert "Register-ScheduledTask" in result["script"]
     assert sys.executable in result["script"]
@@ -215,6 +265,43 @@ def test_elevation_failure_is_reported_honestly(tmp_path: Path, monkeypatch):
     )
     assert result["action"] == "elevation_failed"
     assert result["registered"] is False
+
+
+def test_fail_marker_is_reported_even_with_rc_zero(tmp_path: Path, monkeypatch):
+    # The observed failure mode: the elevated shell exits 0 while the
+    # registration inside it failed. The child's FAIL marker must be
+    # surfaced instead of a silent "registered".
+    monkeypatch.setattr(sys, "platform", "win32")
+    fake = FakeRun(registered=False, marker="FAIL: Register-ScheduledTask denied")
+    result = supervisor.install_supervisor(
+        tmp_path, yes=True, stdin_is_tty=False, run=fake
+    )
+    assert result["action"] == "elevation_failed"
+    assert result["registered"] is False
+    assert result["registration_output"].startswith("FAIL:")
+    assert "denied" in result["error"]
+
+
+def test_missing_marker_with_rc_zero_stays_unverified(tmp_path: Path, monkeypatch):
+    # rc 0 but the child never wrote a marker and the probe cannot see the
+    # task: the result must stay registered_unverified, never a bare
+    # "registered".
+    monkeypatch.setattr(sys, "platform", "win32")
+
+    class _SilentChild(FakeRun):
+        def __call__(self, cmd, **kwargs):
+            self.calls.append([str(c) for c in cmd])
+            if any("RunAs" in str(c) for c in cmd):
+                return _proc(cmd, 0)  # ran, but no task and no marker
+            return super().__call__(cmd, **kwargs)
+
+    fake = _SilentChild(registered=False, status_mode="denied")
+    result = supervisor.install_supervisor(
+        tmp_path, yes=True, stdin_is_tty=False, run=fake
+    )
+    assert result["action"] == "registered_unverified"
+    assert result["registered"] is False
+    assert result["registration_output"] is None
 
 
 # --- CLI surface -------------------------------------------------------------

@@ -247,7 +247,11 @@ dumped at the user:
 resolved interpreter (works from a repo checkout **or** a `uvx` install),
 elevates via `Start-Process -Verb RunAs` — the UAC prompt is answered by the
 owner — registers the `Synmory Memory Host` task (SYSTEM, at startup,
-restart-on-failure), starts it immediately, and verifies the result.
+restart-on-failure), starts it immediately, and verifies the result. The
+elevated child propagates its exit code and writes an `OK` / `FAIL: reason`
+marker file back to the parent, so a silent registration failure is reported
+as `elevation_failed` instead of passing as success (the parent may not be
+able to query the task store itself).
 
 Manual fallback (repo checkout only), elevated shell, owner present:
 
