@@ -81,6 +81,15 @@ python -m synmory install-agent --framework <label> --agent-id "agent:<label>"
 - **Hermes / Claude**: run `client_hint.command`. Hermes prompts to enable
   tools; answer `Y`. Preserve each client's other servers and settings.
 
+## Agent Plugins package (open standard)
+
+Agent clients that support the open **Agent Plugins 1.0** standard (Codex,
+Cursor, GitHub Copilot, Kiro, VS Code, …) can install the conformant package
+at `agent-plugin/` instead of a descriptor: one manifest, one stdio MCP server
+(`synmory serve`, store discovered from the machine registration record), and
+one skill. See `docs/install.md` and `agent-plugin/README.md`; the package is
+validated by `tests/test_agent_plugin.py`.
+
 ## Identity and scope
 
 `SYNMORY_AGENT_ID` is the logical agent. A restart should keep the same id and
