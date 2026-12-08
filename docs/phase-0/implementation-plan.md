@@ -4,7 +4,8 @@ Dependency-ordered. Each milestone lands with tests and documentation.
 Phase gates are owner-signed: Phase 0 approved and Phase 1.0 accepted on
 2026-12-01. Phase 1.1 through Phase 7 **authorized 2026-12-02** (complete
 documented roadmap, autonomous section/phase advancement). Seven-phase
-reconciliation against this deferral list is recorded in `PROGRESS.md`.
+reconciliation against this deferral list is recorded in the phase close-out
+reports.
 
 ## M0 — Phase 0 closeout
 
@@ -61,7 +62,7 @@ scope checks, search/get/history/relate with authorization tests.
 
 ## Phase 1.1 scope (execution started 2026-12-02)
 
-Ordered by risk (checklist in `PROGRESS.md` §"Phase 1.1"):
+Ordered by risk (checklist tracked during execution):
 
 1. Owner-present boot/service/adapter acceptance for 1.0.
 2. Backup + restore drill (CM-32).
@@ -75,7 +76,7 @@ Ordered by risk (checklist in `PROGRESS.md` §"Phase 1.1"):
 Per spec v1.5 §20 "Phase 2 — Authenticated distributed access" and §12/§13
 (master spec copied into the repo at
 `docs/UAMI_Master_Technical_Specification_v1.5.md`). Risk-ordered section
-checklist lives in `PROGRESS.md` §"Phase 2":
+checklist was tracked during execution:
 
 1. Sync engine core — server-side idempotent op application, outbox chain
    validation, optimistic concurrency, conflict records, event-cursor change

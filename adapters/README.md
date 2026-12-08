@@ -67,7 +67,7 @@ root.
 
 Config acceptance is not the same as an interactive session proof. Do not mark
 Codex or Kiro complete until each agent calls `memory_status` and the result
-is recorded in `PROGRESS.md`.
+is recorded in the operator's local acceptance log.
 
 ## Apply a descriptor
 

@@ -18,7 +18,7 @@ given; run it against a restored copy of the real store, never the live
 installation itself.
 
 Usage (project venv, detached):
-  python scripts/acceptance/soak.py --data-dir <root>\soak-root \
+  python scripts/acceptance/soak.py --data-dir <scratch-root> \
       --duration-hours 24
 """
 

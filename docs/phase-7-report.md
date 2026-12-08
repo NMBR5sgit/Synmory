@@ -49,12 +49,12 @@ readiness gate 21/21 all_passed; demos 19/19 x2 ONLINE_READY.**
   healthy" enforced via the watchdog heartbeat + pid liveness probe.
 - **Deviations** B-08 (portable missing from `_DISPATCH`) and B-09
   (`MemoryCore.open(create=False)` mkdir'd `database/` before its
-  existence check) were found, fixed in code, and logged in DEVIATIONS.md
-  during P7-2.
+  existence check) were found, fixed in code, and logged in the deviations
+  register during P7-2.
 - **Multi-tenant hardening (P7-6)** kept to the justified scope: tenant
   attribution on the admin surface + refusal of silent environment rebind
   on portable import. Evaluated and not implemented (rationale recorded in
-  PROGRESS.md): per-tenant blob keying (content-addressed per-object
+  the phase log): per-tenant blob keying (content-addressed per-object
   keying already satisfies the spec MUST), per-environment RemoteClient
   state dirs (protocol already rejects cross-environment sync),
   multi-root tenancy (single-installation product), admin-CLI rate
@@ -83,7 +83,7 @@ readiness gate 21/21 all_passed; demos 19/19 x2 ONLINE_READY.**
     edited while the soak ran, so each new version's first concurrent open
     raced three writer subprocesses on the migration path; the store survived
     every burst (SQLite recovery + the backup the winner took). Deviation
-    recorded as D-22 (DEVIATIONS.md); risks R-04/R-37 (risk register).
+    recorded as D-22 in the deviations register); risks R-04/R-37 (risk register).
   * Fix: idempotent concurrent-safe migrate() (marker re-read under the write
     lock; skip existing ADD COLUMN, heal marker-less DDL), atomic pre-upgrade
     backup-dir allocation + online-backup retry, WAL-switch retry (SQLite
@@ -91,7 +91,7 @@ readiness gate 21/21 all_passed; demos 19/19 x2 ONLINE_READY.**
     799 passed; readiness gate all_passed (log <root>\gate-run-migfix.log).
   * Re-run (<root>\soak-root-r2) launched 2026-12-03T09:03:17Z on a fresh
     verified backup of the live store, CODE FROZEN for the duration; report
-    due ~2026-12-04T09:03Z. Verdict to be appended here and to PROGRESS.md on
+    due ~2026-12-04T09:03Z. Verdict to be appended here on
     completion.
   * Addendum (2026-12-03, second): the re-run soak's session 1 was killed at
     4h08m by a host reboot (suspected Windows Update; owner: no power cut).
@@ -102,7 +102,7 @@ readiness gate 21/21 all_passed; demos 19/19 x2 ONLINE_READY.**
     create_backup/export_portable/admin; regression test added; suite 800
     passed). Soak session 2 resumed on the same root at 2026-12-03T20:51Z
     under a reboot-resilient guardian (due ~2026-12-04T20:51Z). See
-    DEVIATIONS.md D-23.
+    DEVIATIONS register entry D-23.
   * Final addendum (2026-12-04): CM-41 24 h soak PASSED. Session 2
     (2026-12-03T20:50:58Z -> 2026-12-04T20:51:00Z, duration_hours 24.0)
     completed on schedule: passed=true, durability_ok=true,

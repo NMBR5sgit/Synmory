@@ -19,7 +19,7 @@ All durable state lives under the given root; nothing outside it is touched.
 A JSON report + JSONL cycle log are written at the end.
 
 Usage:
-  python scripts/acceptance/p26_sync_soak.py --duration 900 --root <root>\\p26-soak
+  python scripts/acceptance/p26_sync_soak.py --duration 900 --root <scratch-root>
 """
 
 from __future__ import annotations
@@ -154,7 +154,7 @@ class ClientRunner:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--duration", type=int, default=900, help="seconds")
-    parser.add_argument("--root", type=str, default="<root>/p26-soak")
+    parser.add_argument("--root", type=str, required=True, help="isolated scratch root (never the live store)")
     parser.add_argument("--port", type=int, default=0, help="0 = free port")
     args = parser.parse_args()
 
