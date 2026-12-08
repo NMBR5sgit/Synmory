@@ -66,7 +66,7 @@ intelligence; Phase 5 = agent ecosystem (adapter SDK/A2A).
 ## Deviations
 
 All spec interpretations, plan corrections, and implementation gaps are in
-`DEVIATIONS.md`. Phase 3 entries: D-01…D-21 (interpretation decisions),
+the project's deviations register. Phase 3 entries: D-01…D-21 (interpretation decisions),
 P-01 (phase-numbering correction), B-01…B-06 (implementation bugs found and
 fixed). Notable: D-17 (generalization ladder values + method-fit table),
 D-18 (high-stakes suppression semantics), D-19 (meta-memory facet

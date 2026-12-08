@@ -18,6 +18,13 @@ htmlcov/
 *.secret
 *.token
 
+# Machine-specific operational records: this deployment's install/soak/audit
+# log and evidence transcripts stay on the operator's machine, out of the
+# public repo.
+/PROGRESS.md
+/DEVIATIONS.md
+/docs/evidence/
+
 # Local runtime data must never live in the repo.
 # Canonical data belongs under the user-selected SYNMORY_DATA_DIR.
 data/

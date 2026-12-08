@@ -37,7 +37,7 @@ and a `reflect` operation.
 
 ## What UAMI claims at this gate
 
-Only these, with evidence in `PROGRESS.md` and `docs/benchmarks.md`:
+Only these, with evidence in `docs/benchmarks.md`:
 
 1. One authoritative local store shared by two agent identities.
 2. A procedure stored by agent A and retrieved and applied by agent B with

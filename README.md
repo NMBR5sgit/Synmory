@@ -13,7 +13,7 @@ and collective-knowledge infrastructure for autonomous agents.
 ## Status
 
 **The roadmap is closed: Phases 1.1 through 7 all complete (close-out
-2026-12-04, see `PROGRESS.md` and `docs/phase-7-report.md`).** Full suite
+2026-12-04, see `docs/phase-7-report.md`).** Full suite
 849 passed; readiness gate 21/21 (including the adversarial suite, 14/14
 probes); agent-to-agent demos 19/19 ×2. The 24 h soak (CM-41) **passed**:
 24.0 h clean, 21,348 records, 0 errors, 23/23 hourly crash + concurrency
@@ -49,7 +49,7 @@ stdio, CLI, and a heartbeat supervisor.
 - `python -m synmory bench --iterations 100` → retain p95 **5.054 ms**,
   context p95 **24.976 ms** (targets 50 ms / 300 ms)
 
-Details: `PROGRESS.md`, `docs/benchmarks.md` (reference profile, measured
+Details: `docs/benchmarks.md` (reference profile, measured
 budgets, and the published P7-1 full + loaded benchmark runs),
 `docs/phase-0/test-plan.md`.
 
@@ -122,7 +122,6 @@ directory (ADR-0003).
 .
 ├── OWNER_AUTHORIZATION.md      # what the agent may do without asking
 ├── AGENTS.md                   # install protocol for AI agents
-├── PROGRESS.md                 # power-loss-safe resume checklist
 ├── ARCHITECTURE.md             # implemented design
 ├── adapters/                   # MCP adapter descriptors and limits
 ├── agent-plugin/               # Agent Plugins 1.0 package (open standard)

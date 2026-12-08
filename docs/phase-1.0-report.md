@@ -101,9 +101,8 @@ These were real failures; none were waived.
   log shows connect at `19:52:19` plus `mcp.callTool.ok` at `20:09:07`.
   Codex config is enabled, but the owner has no Codex credits, so no
   interactive session could run.
-- Evidence: `docs/evidence/post-reboot.json`,
-  `docs/evidence/2026-12-01-post-reboot-task.txt`,
-  `docs/evidence/2026-12-01-kiro-mcp.log`.
+- Evidence: reboot transcript, startup-task capture, and Kiro MCP log
+  (kept in the operator's local evidence log; not shipped in this repo).
 
 ## What is not proven
 

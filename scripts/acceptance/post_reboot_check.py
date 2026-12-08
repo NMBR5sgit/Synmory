@@ -24,14 +24,41 @@ from typing import Any
 
 REPO = Path(__file__).resolve().parents[2]
 PYTHON = REPO / ".venv" / "Scripts" / "python.exe"
-DATA = Path(r"<data-root>")
-HOST_HEALTH = DATA / "diagnostics" / "host.json"
-OUT = REPO / "docs" / "evidence" / "post-reboot.json"
-CODEX = Path(
-    r"C:\Program Files\WindowsApps"
-    r"\OpenAI.Codex_26.1120.6357.0_x64__2p2nqsd0c76g0"
-    r"\app\resources\codex.exe"
-)
+
+
+def discover_data_dir() -> Path:
+    """Resolve the engine's data root from the machine registration record.
+
+    Never hardcodes a location: reads the same registration file the engine
+    CLI uses (``synmory.registration``), or fails with instructions.
+    """
+    try:
+        from synmory.registration import discover
+
+        found = discover()
+    except Exception:
+        found = None
+    if found is None:
+        raise SystemExit(
+            "no engine registration found; run `synmory install-engine` or "
+            "pass --data-dir <root> explicitly"
+        )
+    return Path(found)
+
+
+def find_codex() -> Path | None:
+    """Locate a Codex CLI install without pinning a version-specific path."""
+    import glob
+
+    pattern = str(
+        Path(r"C:\Program Files\WindowsApps")
+        / "OpenAI.Codex_*"
+        / "app"
+        / "resources"
+        / "codex.exe"
+    )
+    matches = sorted(glob.glob(pattern))
+    return Path(matches[-1]) if matches else None
 
 
 def run(cmd: list[str], timeout: int = 90) -> dict[str, Any]:
@@ -140,10 +167,11 @@ def client_checks() -> dict[str, Any]:
         "error": hermes["stderr"][-500:],
     }
 
-    if CODEX.exists():
-        codex = run([str(CODEX), "mcp", "list", "--json"], timeout=90)
+    codex = find_codex()
+    if codex is not None:
+        codex_result = run([str(codex), "mcp", "list", "--json"], timeout=90)
         try:
-            servers = json.loads(codex["stdout"])
+            servers = json.loads(codex_result["stdout"])
             entry = next((item for item in servers if item.get("name") == "synmory"), None)
             checks["codex"] = {
                 "config": str(Path.home() / ".codex" / "config.toml"),
@@ -154,10 +182,10 @@ def client_checks() -> dict[str, Any]:
             checks["codex"] = {
                 "config": str(Path.home() / ".codex" / "config.toml"),
                 "present": False,
-                "error": codex["stdout"][-500:] or codex["stderr"][-500:],
+                "error": codex_result["stdout"][-500:] or codex_result["stderr"][-500:],
             }
     else:
-        checks["codex"] = {"config": str(CODEX), "present": False, "error": "codex.exe not found"}
+        checks["codex"] = {"config": None, "present": False, "error": "codex.exe not found"}
 
     kiro_path = Path.home() / ".kiro" / "settings" / "mcp.json"
     try:
@@ -178,13 +206,20 @@ def client_checks() -> dict[str, Any]:
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     write = "--no-write" not in argv
+    data = None
+    if "--data-dir" in argv:
+        data = Path(argv[argv.index("--data-dir") + 1])
+    else:
+        data = discover_data_dir()
+    host_health = data / "diagnostics" / "host.json"
+    out = REPO / "docs" / "evidence" / "post-reboot.json"
 
     booted = boot_time()
-    host = json.loads(HOST_HEALTH.read_text(encoding="utf-8")) if HOST_HEALTH.exists() else {}
+    host = json.loads(host_health.read_text(encoding="utf-8")) if host_health.exists() else {}
     started = parse_time(host.get("started_at"))
     heartbeat = parse_time(host.get("heartbeat_at"))
 
-    status = run([str(PYTHON), "-m", "synmory", "status", "--data-dir", str(DATA)], timeout=120)
+    status = run([str(PYTHON), "-m", "synmory", "status", "--data-dir", str(data)], timeout=120)
     try:
         status_doc = json.loads(status["stdout"])
     except json.JSONDecodeError:
@@ -238,9 +273,9 @@ def main(argv: list[str] | None = None) -> int:
     text = json.dumps(transcript, indent=2, sort_keys=True)
     print(text)
     if write:
-        OUT.parent.mkdir(parents=True, exist_ok=True)
-        OUT.write_text(text + "\n", encoding="utf-8")
-        print(f"\nwrote {OUT}")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text + "\n", encoding="utf-8")
+        print(f"\nwrote {out}")
     return 0 if transcript["all_passed"] else 1
 
 
