@@ -1038,6 +1038,202 @@ def _read_config(root: Path) -> dict[str, Any]:
 # --- parser ----------------------------------------------------------------
 
 
+def _agent_id(args: argparse.Namespace) -> str:
+    """Resolve the acting agent id: explicit flag, then env, then a neutral id."""
+    return (
+        getattr(args, "agent_id", None)
+        or os.environ.get("SYNMORY_AGENT_ID")
+        or "agent:cli"
+    )
+
+
+def _framework(args: argparse.Namespace) -> str:
+    """Resolve the acting framework for provenance: flag, then env, then cli."""
+    return (
+        getattr(args, "framework", None)
+        or os.environ.get("SYNMORY_AGENT_FRAMEWORK")
+        or "cli"
+    )
+
+
+def _recall_query(args: argparse.Namespace) -> str:
+    """Take the recall query from --query, or from stdin when piped."""
+    query = getattr(args, "query", None)
+    if query is not None:
+        query = query.strip()
+        if not query:
+            raise SynmoryError("recall query is empty")
+        return query
+    if args.stdin or not sys.stdin.isatty():
+        query = sys.stdin.read().strip()
+        if not query:
+            raise SynmoryError("recall received an empty query on stdin")
+        return query
+    raise SynmoryError(
+        "no query supplied. Pass --query, or pipe the query on stdin "
+        "('synmory recall --stdin')."
+    )
+
+
+def cmd_recall(args: argparse.Namespace) -> int:
+    """Read-only memory retrieval for host hooks: a query in, JSON results out.
+
+    Mirrors the ``memory_search`` / ``memory_context`` MCP tools so a host
+    plugin can retrieve without speaking MCP. Read-only: the store is opened
+    with ``create=False`` and nothing is written.
+    """
+    query = _recall_query(args)
+    namespaces = (
+        [part.strip() for part in args.namespaces.split(",") if part.strip()]
+        if args.namespaces
+        else None
+    )
+    root = _data_dir(args)
+    core = MemoryCore.open(root, create=False)
+    try:
+        actor = agent_actor(_agent_id(args), framework=_framework(args))
+        if args.mode == "search":
+            result = core.search(
+                actor,
+                query,
+                namespaces=namespaces,
+                limit=args.limit,
+                budget_tokens=args.budget_tokens,
+                deadline_ms=args.deadline_ms,
+                stakes=args.stakes,
+                rerank=args.rerank,
+            )
+        else:
+            result = core.context(
+                actor,
+                query,
+                namespaces=namespaces,
+                budget_tokens=args.budget_tokens,
+                deadline_ms=args.deadline_ms,
+                stakes=args.stakes,
+                rerank=args.rerank,
+            )
+    finally:
+        core.close()
+    _emit({"ok": True, **result})
+    return 0
+
+
+def _retain_record_kwargs(spec: dict[str, Any]) -> tuple[str, dict[str, Any], dict[str, Any]]:
+    """Map one retain spec (arg form or stdin JSON) to core.retain arguments."""
+    record_type = spec.get("record_type")
+    payload = spec.get("payload")
+    if not record_type:
+        raise SynmoryError("each retain record needs a 'record_type'")
+    if record_type not in RECORD_TYPES:
+        raise SynmoryError(f"unknown record_type {record_type!r}")
+    if not isinstance(payload, dict):
+        raise SynmoryError("each retain record needs a 'payload' JSON object")
+    opts: dict[str, Any] = {}
+    namespace_id = spec.get("namespace_id") or spec.get("namespace")
+    if namespace_id is not None:
+        opts["namespace_id"] = namespace_id
+    for key in (
+        "subtype",
+        "idempotency_key",
+        "session_id",
+        "authority",
+        "event_time",
+    ):
+        if spec.get(key) is not None:
+            opts[key] = spec[key]
+    if spec.get("confidence") is not None:
+        opts["confidence"] = float(spec["confidence"])
+    if spec.get("importance") is not None:
+        opts["importance"] = float(spec["importance"])
+    if spec.get("evidence_refs") is not None:
+        opts["evidence_refs"] = [str(ref) for ref in spec["evidence_refs"]]
+    return record_type, payload, opts
+
+
+def cmd_retain(args: argparse.Namespace) -> int:
+    """Store one or more records (idempotent) for host hooks and manual use.
+
+    Accepts either simple ``--record-type`` + ``--statement`` / ``--payload-json``
+    args, or ``--stdin`` carrying a single JSON record or an array of records
+    (the batch form a summarizing plugin uses). Each record honours an optional
+    ``idempotency_key`` so a retried flush never duplicates what it already wrote.
+    """
+    records: list[dict[str, Any]] = []
+    if args.stdin:
+        raw = sys.stdin.read().strip()
+        if not raw:
+            raise SynmoryError("retain --stdin received no input")
+        try:
+            parsed = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise SynmoryError(f"retain --stdin is not valid JSON: {exc}") from exc
+        if isinstance(parsed, list):
+            records = parsed
+        elif isinstance(parsed, dict):
+            records = [parsed]
+        else:
+            raise SynmoryError("retain --stdin must be a JSON object or array")
+    else:
+        if not args.record_type:
+            raise SynmoryError(
+                "retain needs --record-type with --statement or --payload-json, "
+                "or --stdin with a JSON record"
+            )
+        if args.payload_json:
+            try:
+                payload = json.loads(args.payload_json)
+            except json.JSONDecodeError as exc:
+                raise SynmoryError(f"--payload-json is not valid JSON: {exc}") from exc
+            if not isinstance(payload, dict):
+                raise SynmoryError("--payload-json must be a JSON object")
+        elif args.statement is not None:
+            payload = {"statement": args.statement}
+        else:
+            raise SynmoryError("retain needs --statement or --payload-json")
+        records = [
+            {
+                "record_type": args.record_type,
+                "payload": payload,
+                "namespace_id": args.namespace,
+                "confidence": args.confidence,
+                "importance": args.importance,
+                "idempotency_key": args.idempotency_key,
+                "session_id": args.session_id,
+                "evidence_refs": (
+                    [part.strip() for part in args.evidence.split(",") if part.strip()]
+                    if args.evidence
+                    else None
+                ),
+                "subtype": args.subtype,
+            }
+        ]
+    if not records:
+        raise SynmoryError("retain received no records")
+
+    root = _data_dir(args)
+    core = MemoryCore.open(root, create=False)
+    results: list[dict[str, Any]] = []
+    try:
+        actor = agent_actor(_agent_id(args), framework=_framework(args))
+        for spec in records:
+            record_type, payload, opts = _retain_record_kwargs(spec)
+            results.append(core.retain(actor, record_type, payload, **opts))
+    finally:
+        core.close()
+    retained = sum(1 for r in results if r.get("status") != "duplicate")
+    duplicates = sum(1 for r in results if r.get("status") == "duplicate")
+    _emit(
+        {
+            "ok": True,
+            "retained": retained,
+            "duplicates": duplicates,
+            "results": results,
+        }
+    )
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="synmory",
@@ -1108,6 +1304,50 @@ def build_parser() -> argparse.ArgumentParser:
     )
     with_dir("status", "report storage and recovery status")
     with_dir("doctor", "diagnose the local installation")
+
+    recall = with_dir(
+        "recall",
+        "read-only memory retrieval for host hooks: a query in, JSON results out "
+        "(mirrors the memory_search / memory_context MCP tools)",
+    )
+    recall.add_argument("--query", help="query text; if omitted, read stdin")
+    recall.add_argument(
+        "--stdin", action="store_true", help="read the query from stdin"
+    )
+    recall.add_argument(
+        "--mode", choices=("context", "search"), default="context",
+        help="context (default) returns a bounded context block; search returns ranked hits",
+    )
+    recall.add_argument("--limit", type=int, default=10)
+    recall.add_argument("--namespaces", help="comma-separated namespace ids")
+    recall.add_argument("--budget-tokens", type=int, default=1500)
+    recall.add_argument("--deadline-ms", type=int, default=2000)
+    recall.add_argument("--stakes", choices=("standard", "high"), default="standard")
+    recall.add_argument("--rerank", action="store_true")
+    recall.add_argument("--agent-id", help="acting agent id (default $SYNMORY_AGENT_ID or agent:cli)")
+    recall.add_argument("--framework", help="acting framework for provenance (default $SYNMORY_AGENT_FRAMEWORK or cli)")
+
+    retain = with_dir(
+        "retain",
+        "store one or more records (idempotent) for host hooks and manual use",
+    )
+    retain.add_argument(
+        "--stdin",
+        action="store_true",
+        help="read a single JSON record or an array of records from stdin",
+    )
+    retain.add_argument("--record-type", help="record type (semantic, procedure, decision, ...)")
+    retain.add_argument("--statement", help="simple statement text (semantic payload)")
+    retain.add_argument("--payload-json", help="full payload as a JSON object")
+    retain.add_argument("--namespace", default="shared")
+    retain.add_argument("--confidence", type=float)
+    retain.add_argument("--importance", type=float)
+    retain.add_argument("--idempotency-key", help="retried flushes with this key never duplicate")
+    retain.add_argument("--session-id")
+    retain.add_argument("--evidence", help="comma-separated evidence refs")
+    retain.add_argument("--subtype")
+    retain.add_argument("--agent-id", help="acting agent id (default $SYNMORY_AGENT_ID or agent:cli)")
+    retain.add_argument("--framework", help="acting framework for provenance (default $SYNMORY_AGENT_FRAMEWORK or cli)")
 
     watchdog = with_dir("watchdog", "check the host heartbeat for silent worker death (CM-31)")
     watchdog.add_argument(
@@ -1582,6 +1822,8 @@ _DISPATCH = {
     "unregister": cmd_unregister,
     "status": cmd_status,
     "doctor": cmd_doctor,
+    "recall": cmd_recall,
+    "retain": cmd_retain,
     "admin": cmd_admin,
     "serve": cmd_serve,
     "host": cmd_host,
