@@ -16,12 +16,13 @@ second store** (UAMI Master Technical Specification §13.1).
 | [`agent-plugin/`](../agent-plugin/) | Codex, Cursor, GitHub Copilot, Kiro, VS Code, ChatGPT, … | Agent Plugins 1.0 (open standard) | `synmory serve` (bare, PATH) |
 | [`plugins/claude-code/`](claude-code/) | Claude Code | `.claude-plugin/plugin.json` + `.mcp.json` | `uvx --from "synmory @ git+<repo>" synmory serve` |
 | [`plugins/synmory/`](synmory/) | Gemini CLI | `gemini-extension.json` | `uvx --from "synmory @ git+<repo>" synmory serve` |
-| `synmory install-agent --framework <label>` | anything else (OpenCode, Hermes, Windsurf, Cline, Zed, …) | per-client MCP descriptor (Stage 2); OpenCode is applied directly (MCP entry + skill) | discovered command + env |
+| [`plugins/opencode/`](opencode/) | OpenCode | `@opencode/plugin` (context hook + timer) | `synmory recall` / `synmory retain` CLI (portable launcher chain) |
+| `synmory install-agent --framework <label>` | anything else (Hermes, Windsurf, Cline, Zed, …) | per-client MCP descriptor (Stage 2); OpenCode is applied directly (MCP entry + skill) | discovered command + env |
 
 Cursor, Codex, VS Code, Copilot, Kiro, and ChatGPT are Agent Plugins launch
 clients — they are covered by `agent-plugin/` and need no package here.
 
-## Prerequisites (both packages in this directory)
+## Prerequisites (packages in this directory)
 
 1. The Synmory **engine** is installed and registered on the machine
    (`synmory install-engine`, guided — see [`docs/install.md`](../docs/install.md)
