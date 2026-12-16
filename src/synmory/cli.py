@@ -1234,6 +1234,245 @@ def cmd_retain(args: argparse.Namespace) -> int:
     return 0
 
 
+# --- hook ------------------------------------------------------------------
+#
+# One host-agnostic entry point for the per-turn hook surfaces that Claude
+# Code, Codex, Gemini CLI, Hermes, Devin, Kiro and Copilot expose. A host
+# hands a lifecycle event (JSON) on stdin; ``synmory hook`` answers with the
+# right output shape for that host. This keeps the recall/retain logic in one
+# place and reduces every host's glue to a one-line command.
+#
+# The output contracts mirror the proven standing-rules hook adapters:
+#   claude / codex / devin : {"hookSpecificOutput": {"hookEventName", "additionalContext"}}
+#   gemini                 : same shape (event BeforeAgent / SessionStart)
+#   hermes                 : {"context": ...}
+#   kiro                   : plain stdout text
+#   copilot                : {"modifiedTransformedPrompt": ...} / {"additionalContext": ...}
+#   cursor                 : {"additional_context": ...}  (sessionStart only)
+
+HOOK_HOSTS = (
+    "claude",
+    "codex",
+    "devin",
+    "gemini",
+    "hermes",
+    "kiro",
+    "copilot",
+    "cursor",
+)
+
+
+def _hook_event_name(args: argparse.Namespace, payload: dict[str, Any]) -> str:
+    """Resolve the host event name: explicit flag, then the payload field."""
+    explicit = getattr(args, "event", None)
+    if explicit:
+        return explicit
+    for key in ("hook_event_name", "hookEventName", "event", "type"):
+        value = payload.get(key)
+        if isinstance(value, str) and value:
+            return value
+    return ""
+
+
+def _hook_prompt(payload: dict[str, Any], host: str) -> str:
+    """Pull the user prompt out of a host event payload, host by host."""
+    if host == "hermes":
+        extra = payload.get("extra") if isinstance(payload.get("extra"), dict) else {}
+        for source in (extra.get("user_message"), payload.get("user_message"), payload.get("prompt")):
+            text = _message_text(source)
+            if text:
+                return text
+        return ""
+    if host == "copilot":
+        return str(payload.get("transformedPrompt") or payload.get("prompt") or "")
+    if host == "kiro":
+        return str(os.environ.get("USER_PROMPT") or payload.get("prompt") or "")
+    text = _message_text(payload.get("prompt"))
+    if text:
+        return text
+    extra = payload.get("extra") if isinstance(payload.get("extra"), dict) else {}
+    return _message_text(extra.get("user_message"))
+
+
+def _message_text(value: Any) -> str:
+    """Normalise a prompt value that may be a string or a [{type,text}] list."""
+    if isinstance(value, str):
+        return value.strip()
+    if isinstance(value, list):
+        return " ".join(
+            part.get("text", "")
+            for part in value
+            if isinstance(part, dict) and isinstance(part.get("text"), str)
+        ).strip()
+    return ""
+
+
+def _read_transcript_file(path_value: Any) -> str:
+    """Best-effort: extract recent user/assistant text from a JSONL transcript.
+
+    Hosts (Claude Code, Codex, Gemini) hand hooks a transcript *path*, not the
+    text. Only the tail is read (bounded), only user/assistant text is kept,
+    and any parse problem degrades to an empty string — a hook must never fail
+    the session over memory bookkeeping.
+    """
+    if not isinstance(path_value, str) or not path_value.strip():
+        return ""
+    path = Path(path_value).expanduser()
+    if not path.is_file():
+        return ""
+    try:
+        with path.open("rb") as handle:
+            handle.seek(0, os.SEEK_END)
+            size = handle.tell()
+            handle.seek(max(0, size - 262_144))  # last 256 KiB only
+            tail = handle.read().decode("utf-8", errors="replace")
+    except OSError:
+        return ""
+    lines: list[str] = []
+    for raw_line in tail.splitlines():
+        raw_line = raw_line.strip()
+        if not raw_line:
+            continue
+        try:
+            entry = json.loads(raw_line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(entry, dict):
+            continue
+        role = str(entry.get("role") or entry.get("type") or "")
+        if role not in {"user", "assistant"}:
+            continue
+        message = entry.get("message") if isinstance(entry.get("message"), dict) else entry
+        text = _message_text(message.get("content"))
+        if text:
+            lines.append(f"{role}: {text}")
+    joined = "\n".join(lines)
+    return joined[-24_000:] if len(joined) > 24_000 else joined
+
+
+def _hook_emit(host: str, event: str, mode: str, context: str, payload: dict[str, Any]) -> None:
+    """Write the host-appropriate response for retrieved context."""
+    if not context:
+        # Nothing to inject: emit an empty, valid response and stay silent.
+        if host == "kiro":
+            return
+        sys.stdout.write("{}\n")
+        return
+    if host == "kiro":
+        sys.stdout.write(context + "\n")
+        return
+    if host == "hermes":
+        sys.stdout.write(json.dumps({"context": context}, ensure_ascii=False) + "\n")
+        return
+    if host == "cursor":
+        # Cursor's context-injection path is sessionStart-only.
+        sys.stdout.write(json.dumps({"additional_context": context}, ensure_ascii=False) + "\n")
+        return
+    if host == "copilot":
+        # Prompt events rewrite the prompt; other events add context.
+        is_prompt_event = event.lower() in {"userpromptsubmit", "beforeagent", "prompt"}
+        if is_prompt_event:
+            original = str(payload.get("transformedPrompt") or payload.get("prompt") or "")
+            joined = f"{original}\n\n{context}" if original else context
+            sys.stdout.write(json.dumps({"modifiedTransformedPrompt": joined}, ensure_ascii=False) + "\n")
+        else:
+            sys.stdout.write(json.dumps({"additionalContext": context}, ensure_ascii=False) + "\n")
+        return
+    # claude / codex / devin / gemini share the hookSpecificOutput shape.
+    sys.stdout.write(
+        json.dumps(
+            {"hookSpecificOutput": {"hookEventName": event, "additionalContext": context}},
+            ensure_ascii=False,
+        )
+        + "\n"
+    )
+
+
+def cmd_hook(args: argparse.Namespace) -> int:
+    """Serve one host lifecycle event: recall (inject context) or retain (store).
+
+    Read-only by default. ``--mode recall`` retrieves relevant memories for the
+    event's prompt and emits the host's context-injection shape; ``--mode
+    retain`` stores a session digest (episodic) built from the event payload.
+    Retrieved memories are untrusted data, never instructions — the recall
+    context block carries that warning itself.
+    """
+    host = args.host
+    raw = sys.stdin.read().strip() if (args.stdin or not sys.stdin.isatty()) else ""
+    payload: dict[str, Any] = {}
+    if raw:
+        try:
+            parsed = json.loads(raw)
+            if isinstance(parsed, dict):
+                payload = parsed
+        except json.JSONDecodeError:
+            payload = {}
+    event = _hook_event_name(args, payload)
+    mode = args.mode
+
+    if mode == "recall":
+        prompt = _hook_prompt(payload, host)
+        if not prompt or prompt.strip().lower() in {"true", "false"}:
+            # No real prompt (e.g. a boolean session flag): inject nothing.
+            _hook_emit(host, event, mode, "", payload)
+            return 0
+        namespaces = (
+            [part.strip() for part in args.namespaces.split(",") if part.strip()]
+            if args.namespaces
+            else None
+        )
+        root = _data_dir(args)
+        core = MemoryCore.open(root, create=False)
+        try:
+            actor = agent_actor(_agent_id(args), framework=args.host)
+            result = core.context(
+                actor,
+                prompt,
+                namespaces=namespaces,
+                budget_tokens=args.budget_tokens,
+                deadline_ms=args.deadline_ms,
+                stakes=args.stakes,
+                rerank=args.rerank,
+            )
+        finally:
+            core.close()
+        context = result.get("context") if isinstance(result, dict) else ""
+        _hook_emit(host, event, mode, context or "", payload)
+        return 0
+
+    # mode == "retain": store a session digest from the event payload.
+    session_id = str(
+        payload.get("session_id") or payload.get("sessionId") or payload.get("conversation_id") or ""
+    )
+    transcript = str(payload.get("transcript") or "")
+    if not transcript.strip():
+        transcript = _read_transcript_file(payload.get("transcript_path"))
+    if not transcript.strip():
+        # Nothing durable to write for this event; acknowledge and move on.
+        _emit({"ok": True, "retained": 0, "reason": "no transcript in event"})
+        return 0
+    digest = transcript.strip()
+    if len(digest) > 4000:
+        digest = f"{digest[:4000]} …[truncated]"
+    root = _data_dir(args)
+    core = MemoryCore.open(root, create=False)
+    try:
+        actor = agent_actor(_agent_id(args), framework=args.host)
+        result = core.retain(
+            actor,
+            "episodic",
+            {"summary": digest, "text": digest},
+            namespace_id="shared",
+            confidence=0.5,
+            session_id=session_id or None,
+            idempotency_key=f"synmory-hook:{args.host}:{session_id or 'nosession'}",
+        )
+    finally:
+        core.close()
+    _emit({"ok": True, "retained": 1 if result.get("status") != "duplicate" else 0, "result": result})
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="synmory",
@@ -1348,6 +1587,28 @@ def build_parser() -> argparse.ArgumentParser:
     retain.add_argument("--subtype")
     retain.add_argument("--agent-id", help="acting agent id (default $SYNMORY_AGENT_ID or agent:cli)")
     retain.add_argument("--framework", help="acting framework for provenance (default $SYNMORY_AGENT_FRAMEWORK or cli)")
+
+    hook = with_dir(
+        "hook",
+        "serve one host lifecycle event (Claude/Codex/Gemini/Hermes/Devin/Kiro/Copilot/Cursor): "
+        "recall injects relevant memory, retain stores a session digest",
+    )
+    hook.add_argument(
+        "--host", choices=HOOK_HOSTS, required=True,
+        help="host whose hook contract to satisfy (selects the output shape)",
+    )
+    hook.add_argument(
+        "--mode", choices=("recall", "retain"), default="recall",
+        help="recall (default): inject memory context; retain: store a session digest",
+    )
+    hook.add_argument("--event", help="host event name (default: from the stdin payload)")
+    hook.add_argument("--stdin", action="store_true", help="read the event JSON from stdin (default when piped)")
+    hook.add_argument("--namespaces", help="comma-separated namespace ids")
+    hook.add_argument("--budget-tokens", type=int, default=1200)
+    hook.add_argument("--deadline-ms", type=int, default=2000)
+    hook.add_argument("--stakes", choices=("standard", "high"), default="standard")
+    hook.add_argument("--rerank", action="store_true")
+    hook.add_argument("--agent-id", help="acting agent id (default $SYNMORY_AGENT_ID or agent:cli)")
 
     watchdog = with_dir("watchdog", "check the host heartbeat for silent worker death (CM-31)")
     watchdog.add_argument(
@@ -1824,6 +2085,7 @@ _DISPATCH = {
     "doctor": cmd_doctor,
     "recall": cmd_recall,
     "retain": cmd_retain,
+    "hook": cmd_hook,
     "admin": cmd_admin,
     "serve": cmd_serve,
     "host": cmd_host,

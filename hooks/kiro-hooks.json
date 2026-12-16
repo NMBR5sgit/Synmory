@@ -1,0 +1,25 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "synmory-recall",
+      "description": "Inject relevant Synmory memories before each prompt.",
+      "trigger": "PromptSubmit",
+      "action": {
+        "type": "command",
+        "command": "uvx --from \"synmory @ git+https://github.com/NMBR5sgit/Synmory\" synmory hook --host kiro"
+      },
+      "timeout": 30
+    },
+    {
+      "name": "synmory-retain",
+      "description": "Store a session digest when the session ends.",
+      "trigger": "SessionEnd",
+      "action": {
+        "type": "command",
+        "command": "uvx --from \"synmory @ git+https://github.com/NMBR5sgit/Synmory\" synmory hook --host kiro --mode retain"
+      },
+      "timeout": 30
+    }
+  ]
+}

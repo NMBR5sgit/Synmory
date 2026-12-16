@@ -93,7 +93,13 @@ def test_claude_package_layout(claude_manifest: dict) -> None:
     assert (CLAUDE_DIR / ".mcp.json").is_file()
     assert (CLAUDE_DIR / "skills" / PLUGIN_NAME / "SKILL.md").is_file()
     entries = {path.name for path in CLAUDE_DIR.iterdir()}
-    assert entries == {".claude-plugin", ".mcp.json", "skills", "README.md", "icon.png"}
+    assert entries == {".claude-plugin", ".mcp.json", "skills", "README.md", "icon.png", "hooks"}
+    # Automatic-memory hooks ship inside the package (UserPromptSubmit recall
+    # + SessionEnd retain), in the plugin wrapper format.
+    hooks_doc = _read_json(CLAUDE_DIR / "hooks" / "hooks.json")
+    assert "hooks" in hooks_doc
+    assert "UserPromptSubmit" in hooks_doc["hooks"]
+    assert "SessionEnd" in hooks_doc["hooks"]
     # The manifest's icon must resolve to a real file in the package.
     icon = claude_manifest.get("icon", "")
     if icon:
@@ -147,7 +153,15 @@ def test_gemini_package_layout() -> None:
     assert (GEMINI_DIR / "GEMINI.md").is_file()
     assert (GEMINI_DIR / "skills" / PLUGIN_NAME / "SKILL.md").is_file()
     entries = {path.name for path in GEMINI_DIR.iterdir()}
-    assert entries == {"gemini-extension.json", "GEMINI.md", "skills", "README.md"}
+    assert entries == {"gemini-extension.json", "GEMINI.md", "skills", "README.md", "hooks"}
+    # Automatic-memory hooks ship inside the extension (BeforeAgent recall +
+    # SessionEnd retain); Gemini timeouts are milliseconds.
+    hooks_doc = _read_json(GEMINI_DIR / "hooks" / "hooks.json")
+    assert "BeforeAgent" in hooks_doc["hooks"]
+    assert "SessionEnd" in hooks_doc["hooks"]
+    for group in hooks_doc["hooks"].values():
+        for hook in group[0]["hooks"]:
+            assert hook["timeout"] >= 1000, "gemini hook timeouts are milliseconds"
 
 
 def test_gemini_manifest_identity(gemini_manifest: dict) -> None:
@@ -185,3 +199,67 @@ def test_standard_package_launch_still_bare() -> None:
     server = mcp["mcpServers"][PLUGIN_NAME]
     assert server["command"] == PLUGIN_NAME
     assert server["args"] == ["serve"]
+
+
+# ---------------------------------------------------------------------------
+# Repo-root hook fragments (hosts without a shipped plugin package)
+# ---------------------------------------------------------------------------
+
+HOOKS_DIR = REPO / "hooks"
+# Fragments whose file is JSON and must parse + carry a recall command.
+_JSON_HOOK_FRAGMENTS = {
+    "codex-hooks.json": "codex",
+    "cursor-hooks.json": "cursor",
+    "kiro-hooks.json": "kiro",
+    "copilot-hooks.json": "copilot",
+    "devin-hooks.json": "devin",
+}
+
+
+def test_hooks_directory_exists_and_documented() -> None:
+    assert HOOKS_DIR.is_dir()
+    assert (HOOKS_DIR / "README.md").is_file()
+
+
+@pytest.mark.parametrize("name", sorted(_JSON_HOOK_FRAGMENTS))
+def test_hook_fragment_parses_and_has_no_machine_path(name: str) -> None:
+    path = HOOKS_DIR / name
+    assert path.is_file(), f"missing hook fragment {name}"
+    doc = _read_json(path)  # must parse
+    text = path.read_text(encoding="utf-8")
+    # No absolute machine paths and no pinned data dir in any shipped fragment.
+    assert "--data-dir" not in text
+    for marker in ("C:\\", "C:/", "/Users/", "/home/", "AppData"):
+        assert marker not in text, f"{name} contains a machine-specific path"
+
+
+def test_codex_fragment_recalls_and_retains() -> None:
+    doc = _read_json(HOOKS_DIR / "codex-hooks.json")
+    hooks = doc["hooks"]
+    assert "UserPromptSubmit" in hooks and "SessionEnd" in hooks
+    cmds = " ".join(
+        h.get("command", "")
+        for group in hooks.values()
+        for h in group[0]["hooks"]
+    )
+    assert "--host codex" in cmds
+    assert "--mode retain" in cmds
+
+
+def test_hermes_fragment_is_yaml_and_recalls() -> None:
+    text = (HOOKS_DIR / "hermes-config.fragment.yaml").read_text(encoding="utf-8")
+    assert "pre_llm_call" in text
+    assert "--host hermes" in text
+    for marker in ("C:\\", "C:/", "/Users/", "/home/", "AppData"):
+        assert marker not in text
+
+
+def test_opencode_plugin_ships_in_repo() -> None:
+    oc = REPO / "plugins" / "opencode"
+    assert (oc / "package.json").is_file()
+    assert (oc / "index.ts").is_file()
+    assert (oc / "README.md").is_file()
+    # The OpenCode package must also be free of machine-specific paths.
+    text = (oc / "index.ts").read_text(encoding="utf-8")
+    for marker in ("C:\\", "C:/", "/Users/", "/home/", "AppData"):
+        assert marker not in text

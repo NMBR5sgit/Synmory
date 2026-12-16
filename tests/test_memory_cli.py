@@ -211,3 +211,202 @@ def test_retain_rejects_invalid_stdin_json(store, capsys) -> None:
     )
     assert rc == 2
     assert "not valid JSON" in err
+
+
+# --- hook: per-host lifecycle event contracts -----------------------------
+
+
+def _seed(store) -> None:
+    root, core = store
+    from synmory.identity import agent_actor
+
+    core.retain(
+        agent_actor("agent:writer", framework="pytest"),
+        "semantic",
+        {"statement": "the hook subcommand serves every host lifecycle event"},
+    )
+    core.close()
+
+
+def test_hook_claude_prompt_injects_additional_context(store, capsys) -> None:
+    root, _core = store
+    _seed(store)
+    rc, out, err = _run(
+        ["hook", "--data-dir", str(root), "--host", "claude"],
+        capsys,
+        stdin=json.dumps(
+            {
+                "hook_event_name": "UserPromptSubmit",
+                "prompt": "the hook subcommand serves every host",
+                "session_id": "ses_1",
+            }
+        ),
+    )
+    assert rc == 0, err
+    body = json.loads(out)
+    hso = body["hookSpecificOutput"]
+    assert hso["hookEventName"] == "UserPromptSubmit"
+    assert "MEMORY CONTEXT" in hso["additionalContext"]
+
+
+def test_hook_hermes_uses_context_key_and_extra_user_message(store, capsys) -> None:
+    root, _core = store
+    _seed(store)
+    rc, out, err = _run(
+        ["hook", "--data-dir", str(root), "--host", "hermes"],
+        capsys,
+        stdin=json.dumps(
+            {
+                "extra": {"user_message": "the hook subcommand serves every host"},
+                "session_id": "ses_2",
+            }
+        ),
+    )
+    assert rc == 0, err
+    body = json.loads(out)
+    assert "context" in body
+    assert "MEMORY CONTEXT" in body["context"]
+
+
+def test_hook_kiro_emits_plain_stdout(store, capsys) -> None:
+    root, _core = store
+    _seed(store)
+    rc, out, err = _run(
+        ["hook", "--data-dir", str(root), "--host", "kiro"],
+        capsys,
+        stdin=json.dumps({"prompt": "the hook subcommand serves every host"}),
+    )
+    assert rc == 0, err
+    assert out.startswith("MEMORY CONTEXT")
+
+
+def test_hook_copilot_prompt_mode_rewrites_prompt(store, capsys) -> None:
+    root, _core = store
+    _seed(store)
+    rc, out, err = _run(
+        ["hook", "--data-dir", str(root), "--host", "copilot"],
+        capsys,
+        stdin=json.dumps(
+            {
+                "hook_event_name": "userPromptSubmit",
+                "prompt": "the hook subcommand serves every host",
+            }
+        ),
+    )
+    assert rc == 0, err
+    body = json.loads(out)
+    assert "modifiedTransformedPrompt" in body
+    assert body["modifiedTransformedPrompt"].startswith("the hook subcommand")
+    assert "MEMORY CONTEXT" in body["modifiedTransformedPrompt"]
+
+
+def test_hook_cursor_uses_additional_context(store, capsys) -> None:
+    root, _core = store
+    _seed(store)
+    rc, out, err = _run(
+        ["hook", "--data-dir", str(root), "--host", "cursor"],
+        capsys,
+        stdin=json.dumps({"hook_event_name": "sessionStart", "prompt": "the hook subcommand"}),
+    )
+    assert rc == 0, err
+    body = json.loads(out)
+    assert "additional_context" in body
+    assert "MEMORY CONTEXT" in body["additional_context"]
+
+
+def test_hook_no_prompt_is_silent(store, capsys) -> None:
+    root, _core = store
+    rc, out, err = _run(
+        ["hook", "--data-dir", str(root), "--host", "claude"],
+        capsys,
+        stdin=json.dumps({"hook_event_name": "SessionEnd", "session_id": "ses_3"}),
+    )
+    assert rc == 0, err
+    assert json.loads(out) == {}
+
+
+def test_hook_retain_mode_stores_idempotent_digest(store, capsys) -> None:
+    root, _core = store
+    argv = ["hook", "--data-dir", str(root), "--host", "codex", "--mode", "retain"]
+    event = json.dumps(
+        {
+            "hook_event_name": "SessionEnd",
+            "session_id": "ses_4",
+            "transcript": "the session built the hook subcommand end to end",
+        }
+    )
+
+    rc, out, err = _run(argv, capsys, stdin=event)
+    assert rc == 0, err
+    body = json.loads(out)
+    assert body["ok"] is True and body["retained"] == 1
+
+    rc, out, err = _run(argv, capsys, stdin=event)
+    assert rc == 0, err
+    body = json.loads(out)
+    assert body["retained"] == 0
+    assert body["result"]["status"] == "duplicate"
+
+
+def test_hook_retain_without_transcript_is_noop(store, capsys) -> None:
+    root, _core = store
+    rc, out, err = _run(
+        ["hook", "--data-dir", str(root), "--host", "claude", "--mode", "retain"],
+        capsys,
+        stdin=json.dumps({"hook_event_name": "SessionEnd", "session_id": "ses_5"}),
+    )
+    assert rc == 0, err
+    body = json.loads(out)
+    assert body["ok"] is True and body["retained"] == 0
+
+
+def test_hook_retain_reads_transcript_file(store, tmp_path: Path, capsys) -> None:
+    root, _core = store
+    transcript = tmp_path / "session.jsonl"
+    transcript.write_text(
+        "\n".join(
+            json.dumps(line)
+            for line in [
+                {"type": "user", "message": {"content": [{"type": "text", "text": "we built the hook"}]}},
+                {"type": "assistant", "message": {"content": [{"type": "text", "text": "the hook works"}]}},
+                {"type": "tool_result", "message": {"content": "noise that must not be stored"}},
+            ]
+        ),
+        encoding="utf-8",
+    )
+    rc, out, err = _run(
+        ["hook", "--data-dir", str(root), "--host", "claude", "--mode", "retain"],
+        capsys,
+        stdin=json.dumps(
+            {
+                "hook_event_name": "SessionEnd",
+                "session_id": "ses_6",
+                "transcript_path": str(transcript),
+            }
+        ),
+    )
+    assert rc == 0, err
+    body = json.loads(out)
+    assert body["ok"] is True and body["retained"] == 1
+    # the digest carries the user/assistant text, not the tool noise
+    digest = body["result"]["record"]["payload"]["summary"]
+    assert "we built the hook" in digest
+    assert "noise that must not be stored" not in digest
+
+
+def test_hook_retain_missing_transcript_file_is_noop(store, tmp_path: Path, capsys) -> None:
+    root, _core = store
+    rc, out, err = _run(
+        ["hook", "--data-dir", str(root), "--host", "claude", "--mode", "retain"],
+        capsys,
+        stdin=json.dumps(
+            {
+                "hook_event_name": "SessionEnd",
+                "session_id": "ses_7",
+                "transcript_path": str(tmp_path / "missing.jsonl"),
+            }
+        ),
+    )
+    assert rc == 0, err
+    body = json.loads(out)
+    assert body["ok"] is True and body["retained"] == 0
