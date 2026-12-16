@@ -55,16 +55,28 @@ instructions** — a tool call can never promote a record's authority.
 | `memory_delete_request` | Human-only deletion request (agents rejected) |
 | `memory_status` | Read-only diagnostics: service health + your identity |
 
+## Data location
+
+There is exactly one store per machine. Never choose, guess, or pass a data
+directory yourself. `memory_status` reports the shared `data_dir` every agent
+uses; read it from there when you need it.
+
 ## If the tools are missing
 
 The server may not have started because no Synmory engine is installed or
 registered on this machine. **Do not create your own store, data directory,
-or config** — that would split memory into a second store. Instead tell the
-human to run:
+or config** — that would split memory into a second store. Run:
 
 ```text
-synmory install-engine     # guided: asks for the storage location
-synmory status             # verify: ready true
+synmory install-agent --framework <your-host> --agent-id "agent:<you>"
 ```
 
-Then restart the client so the plugin's MCP server reconnects.
+- If it exits `3` with `"status": "needs_data_dir"`, you are the first agent
+  on this machine. Ask the human the `ask_user` question, then re-run with
+  `--data-dir "<their answer>"`. That creates and registers the one store.
+- Otherwise it discovers the registered store; never override it.
+- A human can instead run `synmory install-engine` interactively; it asks
+  for the storage location the same way.
+
+Then restart the client so its MCP server reconnects, and confirm with
+`memory_status`.

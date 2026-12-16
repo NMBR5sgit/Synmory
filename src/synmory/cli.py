@@ -26,6 +26,7 @@ from .core import MemoryCore
 from .demo import run_demo
 from .errors import SynmoryError
 from .identity import agent_actor, human_actor
+from .installer import APPLY_FRAMEWORKS, apply_agent
 from .ids import uuid7_str
 from .mcp_server import run_stdio
 from .providers import (
@@ -449,15 +450,61 @@ def cmd_agent_bootstrap(args: argparse.Namespace) -> int:
     return 0
 
 
+INSTALL_NEEDS_DATA_DIR = 3
+
+
+def _needs_data_dir(args: argparse.Namespace) -> dict[str, Any]:
+    return {
+        "status": "needs_data_dir",
+        "first_install": True,
+        "exit_code": INSTALL_NEEDS_DATA_DIR,
+        "ask_user": (
+            "Synmory is not installed on this machine yet. Where should its "
+            "shared memory store live? Give an absolute path on a local fixed "
+            "disk (not a network share). Every agent on this machine will use "
+            "this one location."
+        ),
+        "then_run": (
+            f'synmory install-agent --framework {args.framework} '
+            f'--agent-id "{args.agent_id}" --data-dir "<the user\'s answer>"'
+        ),
+        "rules": [
+            "Ask the human. Never choose, default, or guess a location.",
+            "Only the first install asks; later agents discover the "
+            "registered location automatically.",
+        ],
+    }
+
+
 def cmd_install_agent(args: argparse.Namespace) -> int:
     """Agent plugin install (non-interactive).
 
-    Discovers the shared data directory from the engine registration record
-    (or an explicit --data-dir override). Never prompts and never selects a
-    storage location: with no engine registered this command fails with the
-    engine-install instructions instead.
+    One store per machine. The first agent to install asks the human where
+    it lives: with no engine registered and no --data-dir this command
+    exits 3 with a ``needs_data_dir`` payload carrying the question, and the
+    agent re-runs with ``--data-dir <the human's answer>`` to create and
+    register the store. Every later agent discovers that same registered
+    location (the one the MCP server reads); a different --data-dir is
+    refused. Never prompts and never chooses a location itself.
     """
-    root = _data_dir(args)
+    registered = discover()
+    chosen = getattr(args, "data_dir", None)
+    engine_created: dict[str, Any] | None = None
+    if registered is None:
+        if not chosen:
+            _emit(_needs_data_dir(args))
+            return 3
+        engine_created = _install_engine(args)
+        root = Path(engine_created["data_dir"])
+    else:
+        root = registered
+        if chosen and Path(resolve_data_dir(chosen)).resolve() != root.resolve():
+            raise SynmoryError(
+                f"a Synmory engine is already registered at {root}; every agent "
+                "on this machine must use that one store. Drop --data-dir (the "
+                "location is discovered), or move the store with the engine "
+                "tools first."
+            )
     if not (root / "config" / "synmory.json").exists():
         raise SynmoryError(
             f"no Synmory store found at {root}; the engine appears to have been "
@@ -469,13 +516,34 @@ def cmd_install_agent(args: argparse.Namespace) -> int:
         root,
         agent_id=args.agent_id,
         namespaces=args.namespaces,
+        portable=not args.pin_data_dir,
     )
     descriptor["engine"] = {
-        "discovered": True,
+        "discovered": engine_created is None,
+        "created": engine_created is not None,
         "data_dir": str(root),
         "registration_file": str(registration_path()),
         "registration": read_registration(),
+        "confirm": "after restarting the host, memory_status must report "
+        "this data_dir",
     }
+    if engine_created is not None:
+        descriptor["engine"]["next_steps"] = _engine_next_steps(str(root))
+    if not descriptor["portable"] and not args.pin_data_dir:
+        descriptor["warning"] = (
+            "neither 'synmory' nor 'uvx' is on PATH, so the server command "
+            "falls back to this interpreter's absolute path. Put one of them "
+            "on PATH and re-run install-agent to get a machine-independent "
+            "entry."
+        )
+        print(f"warning: {descriptor['warning']}", file=sys.stderr)
+    if args.framework in APPLY_FRAMEWORKS and not args.no_apply:
+        descriptor["install"] = apply_agent(
+            args.framework,
+            descriptor,
+            config_dir=Path(args.config_dir) if args.config_dir else None,
+            skills_dir=Path(args.skills_dir) if args.skills_dir else None,
+        )
     _emit(descriptor)
     if args.write:
         target = Path(args.write)
@@ -1017,6 +1085,27 @@ def build_parser() -> argparse.ArgumentParser:
     inst_agent.add_argument("--agent-id", default="agent:local")
     inst_agent.add_argument("--namespaces", default="shared")
     inst_agent.add_argument("--write", help="write the descriptor to this path")
+    inst_agent.add_argument(
+        "--no-apply",
+        action="store_true",
+        help="only emit the descriptor; do not merge the MCP entry or "
+        "install the Synmory skill",
+    )
+    inst_agent.add_argument(
+        "--config-dir",
+        help="opencode: client config directory (default "
+        "$XDG_CONFIG_HOME/opencode or ~/.config/opencode)",
+    )
+    inst_agent.add_argument(
+        "--skills-dir",
+        help="override the host's user-level skills directory",
+    )
+    inst_agent.add_argument(
+        "--pin-data-dir",
+        action="store_true",
+        help="emit the legacy form that pins this interpreter and the data "
+        "directory instead of the portable launcher",
+    )
     with_dir("status", "report storage and recovery status")
     with_dir("doctor", "diagnose the local installation")
 

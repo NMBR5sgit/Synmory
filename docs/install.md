@@ -118,12 +118,64 @@ python -m synmory install-agent --framework claude --agent-id "agent:claude" --w
 ```
 
 - **Never prompts.** It discovers `<data-dir>` from the registration record.
-- **Fails loudly instead of guessing:** with no engine registered it exits
-  with the engine-install instructions; if the registered store is missing it
-  reports the mismatch. It never creates a second store.
+- **The first agent asks the human.** With no engine registered and no
+  `--data-dir`, it exits **3** with `{"status": "needs_data_dir", "ask_user":
+  ..., "then_run": ...}`. The agent asks the human that question and re-runs
+  with `--data-dir "<answer>"`. That creates and registers the one store,
+  reported as `engine.created: true`, plus the consent-gated `next_steps` for
+  boot-start. Synmory never chooses a location itself.
+- **Every later agent discovers the same store.** The registered location
+  always wins. A `--data-dir` that differs from it is refused (exit 2), so no
+  second store can appear. If the registered store is missing, it reports
+  the mismatch instead of creating one. `memory_status` reports the shared
+  `data_dir` for agents to confirm after restarting.
 - `--framework` labels: `opencode`, `hermes`, `claude`, `codex`, `kiro`,
   `cursor`, `gemini`, `windsurf`, `cline`, `zed`, `generic`.
 - `--data-dir` remains available as an explicit override for edge cases.
+- **Portable by default.** The emitted server command holds no machine path
+  and no data directory: `synmory serve` when `synmory` is on PATH, else
+  `uvx --from "synmory @ git+<repo>" synmory serve`. The store is discovered
+  from the registration record when the server starts, so one config entry
+  works on any machine and survives a data-dir move. Only when neither
+  launcher is on PATH does it fall back to this interpreter's absolute path;
+  the descriptor then has `"portable": false` plus a `warning`. Put
+  `synmory` or `uvx` on PATH and re-run to fix it. `--pin-data-dir` emits the
+  older form that pins the interpreter and the data directory.
+- **Skill install, every supported host.** `install-agent` also installs the
+  Synmory skill (`SKILL.md`, shipped inside the package, no machine paths) to
+  the host's user-level skills directory, resolved from the running user's
+  home:
+
+  | Framework | Skills directory |
+  |---|---|
+  | `opencode` | `$XDG_CONFIG_HOME/opencode/skills` (default `~/.config/opencode/skills`) |
+  | `claude` | `~/.claude/skills` |
+  | `gemini` | `~/.gemini/skills` |
+  | `cursor` | `~/.cursor/skills` |
+  | `codex` | `~/.agents/skills` (open-standard location) |
+  | others | none verified: reported `unsupported`; use `--skills-dir` or the host's plugin package |
+
+  `--skills-dir <dir>` overrides the destination for any framework.
+- **OpenCode's MCP entry is applied too.** `--framework opencode` also
+  merges `mcp.servers.synmory` into `~/.config/opencode/opencode.json`
+  (`$XDG_CONFIG_HOME/opencode` when set). For the other hosts the MCP entry
+  stays a `client_hint` (or the host's plugin package) for you to apply.
+  Running the command is the owner's explicit consent to change that client:
+  - Unrelated settings and other servers are preserved. Fields you added to
+    an existing `synmory` entry (`timeout`, `codemode`, …) are kept, the
+    deprecated V1 `enabled` field is dropped, and a legacy V1 `mcp.synmory`
+    entry is removed.
+  - A changed `opencode.json` or `SKILL.md` is first copied to a
+    `*.synmory-backup-<UTC timestamp>` file beside it. Re-running with
+    nothing to change writes nothing.
+  - An `opencode.jsonc` or unparseable `opencode.json` is never rewritten.
+    The `install.config.action` field reports `manual`, and you merge
+    `client_hint.merge` by hand.
+  - `--no-apply` only emits the descriptor. `--config-dir <dir>` targets
+    another OpenCode config directory.
+  - The emitted descriptor carries an `install` block with the
+    `created`/`updated`/`unchanged`/`manual` action and the path of each
+    file. Restart OpenCode afterwards.
 
 The emitted descriptor contains the exact server command, working directory,
 and environment, a client-specific `client_hint`, and an `engine` block
@@ -134,7 +186,12 @@ recording what discovery found:
   "schema": "synmory.adapter.v1",
   "client": "opencode",
   "server": { "...": "..." },
-  "client_hint": { "config_path": "...", "merge": { "mcp": { "synmory": { "...": "..." } } } },
+  "client_hint": {
+    "config_path": "...",
+    "merge": { "mcp": { "servers": { "synmory": { "...": "..." } } } },
+    "skill_path": "~/.config/opencode/skills/synmory/SKILL.md"
+  },
+  "install": { "applied": true, "config": { "action": "updated", "...": "..." }, "skill": { "action": "created", "...": "..." } },
   "engine": {
     "discovered": true,
     "data_dir": "<data-dir>",
@@ -150,7 +207,7 @@ Back up each client config first. Never remove the client's existing servers.
 
 | Framework | Apply |
 |---|---|
-| OpenCode | merge `client_hint.merge` into `~/.config/opencode/opencode.json` |
+| OpenCode | applied by `install-agent` (MCP entry under `mcp.servers` + skill); by hand only for `opencode.jsonc` or `--no-apply` |
 | Hermes | run `client_hint.command` (answer `Y` when prompted to enable tools) |
 | Claude Code | run `client_hint.command` (user scope) |
 | Codex | append `client_hint.toml` to `~/.codex/config.toml` |

@@ -9,6 +9,7 @@ never edits a client's config behind its back.
 
 from __future__ import annotations
 
+import shutil
 import sys
 from pathlib import Path
 from typing import Any
@@ -58,8 +59,31 @@ _ENV_KEYS = (
 )
 
 
+REPO_SPEC = "synmory @ git+https://github.com/NMBR5sgit/Synmory"
+
+
+def portable_launcher() -> tuple[list[str], bool]:
+    """Resolve a launcher that holds no machine-specific path.
+
+    Returns ``(argv_prefix, portable)``. ``synmory`` on PATH wins, then
+    ``uvx`` (resolved from PATH at launch time). Only when neither exists is
+    the current interpreter used, which is an absolute path and therefore
+    reported as non-portable.
+    """
+    if shutil.which("synmory"):
+        return ["synmory"], True
+    if shutil.which("uvx"):
+        return ["uvx", "--from", REPO_SPEC, "synmory"], True
+    return [str(Path(sys.executable)), "-m", "synmory"], False
+
+
 def build_descriptor(
-    framework: str, root: Path, *, agent_id: str, namespaces: str
+    framework: str,
+    root: Path,
+    *,
+    agent_id: str,
+    namespaces: str,
+    portable: bool = False,
 ) -> dict[str, Any]:
     """Build one adapter descriptor plus a ready-to-apply client hint.
 
@@ -74,30 +98,45 @@ def build_descriptor(
     if not root.is_absolute():
         raise ValueError("root must be an absolute path")
     install = Path(__file__).resolve().parents[3]
-    command = [
-        str(Path(sys.executable)),
-        "-m",
-        "synmory",
-        "serve",
-        "--data-dir",
-        str(root),
-    ]
-    environment = {
-        "SYNMORY_DATA_DIR": str(root),
-        "SYNMORY_AGENT_ID": agent_id,
-        "SYNMORY_AGENT_FRAMEWORK": framework,
-        "SYNMORY_NAMESPACES": namespaces,
+    if portable:
+        # No interpreter path, no data dir: `synmory serve` discovers the
+        # store from the machine engine registration record at launch.
+        launcher, is_portable = portable_launcher()
+        command = [*launcher, "serve"]
+        environment = {
+            "SYNMORY_AGENT_ID": agent_id,
+            "SYNMORY_AGENT_FRAMEWORK": framework,
+            "SYNMORY_NAMESPACES": namespaces,
+        }
+    else:
+        is_portable = False
+        command = [
+            str(Path(sys.executable)),
+            "-m",
+            "synmory",
+            "serve",
+            "--data-dir",
+            str(root),
+        ]
+        environment = {
+            "SYNMORY_DATA_DIR": str(root),
+            "SYNMORY_AGENT_ID": agent_id,
+            "SYNMORY_AGENT_FRAMEWORK": framework,
+            "SYNMORY_NAMESPACES": namespaces,
+        }
+    server: dict[str, Any] = {
+        "name": "synmory",
+        "transport": "stdio",
+        "command": command,
+        "environment": environment,
     }
+    if not portable:
+        server["cwd"] = str(install)
     descriptor: dict[str, Any] = {
         "schema": ADAPTER_SCHEMA_VERSION,
         "client": framework,
-        "server": {
-            "name": "synmory",
-            "transport": "stdio",
-            "command": command,
-            "cwd": str(install),
-            "environment": environment,
-        },
+        "portable": is_portable,
+        "server": server,
         "verification": {
             "status": "pending",
             "reason": "requires a real client restart on this machine",
@@ -105,16 +144,20 @@ def build_descriptor(
     }
 
     if framework == "opencode":
+        # OpenCode V2: servers live under mcp.servers (never directly under
+        # mcp) and connect by default; "disabled", not "enabled", is the
+        # opt-out field. The Synmory skill ships with the package and is
+        # installed by `synmory install-agent` (see synmory.installer).
         fragment = {
             "type": "local",
             "command": command,
-            "enabled": True,
             "environment": environment,
         }
-        descriptor["opencode"] = {"mcp": {"synmory": fragment}}
+        descriptor["opencode"] = {"mcp": {"servers": {"synmory": fragment}}}
         descriptor["client_hint"] = {
             "config_path": CLIENT_CONFIG_PATHS["opencode"],
-            "merge": {"mcp": {"synmory": fragment}},
+            "merge": {"mcp": {"servers": {"synmory": fragment}}},
+            "skill_path": "~/.config/opencode/skills/synmory/SKILL.md",
         }
     elif framework == "kiro":
         fragment = {
@@ -261,12 +304,22 @@ def validate_descriptor(doc: dict[str, Any]) -> list[str]:
     if server.get("transport") != "stdio":
         problems.append("server.transport must be 'stdio'")
     command = server.get("command") or []
-    if len(command) < 5 or command[1:4] != ["-m", "synmory", "serve"]:
+    env = server.get("environment") or {}
+    # Portable form: a path-free launcher ending in `serve`, no pinned data
+    # dir (the store is discovered from the engine registration record).
+    portable_form = "--data-dir" not in command and "SYNMORY_DATA_DIR" not in env
+    if portable_form:
+        if "synmory" not in command or command[-1:] != ["serve"]:
+            problems.append(
+                "portable server.command must be a launcher for `synmory serve`"
+            )
+    elif len(command) < 5 or command[1:4] != ["-m", "synmory", "serve"]:
         problems.append(
             "server.command must be [python, -m, synmory, serve, --data-dir, <root>]"
         )
-    env = server.get("environment") or {}
     for key in _ENV_KEYS:
+        if key == "SYNMORY_DATA_DIR" and portable_form:
+            continue
         if key not in env:
             problems.append(f"server.environment missing {key}")
     if "SYNMORY_DATA_DIR" in env and not Path(env["SYNMORY_DATA_DIR"]).is_absolute():

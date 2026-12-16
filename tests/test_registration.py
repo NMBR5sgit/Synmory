@@ -80,15 +80,71 @@ def test_install_agent_discovers_engine(tmp_path: Path):
     )
     assert rc == 0
     doc = json.loads(out_path.read_text(encoding="utf-8"))
-    assert doc["server"]["environment"]["SYNMORY_DATA_DIR"] == str(data_dir)
+    # install-agent emits the portable form: no pinned data dir; the store is
+    # discovered from the registration record at serve time.
+    assert "SYNMORY_DATA_DIR" not in doc["server"]["environment"]
+    assert "--data-dir" not in doc["server"]["command"]
     assert doc["engine"]["discovered"] is True
     assert doc["engine"]["data_dir"] == str(data_dir)
     assert doc["engine"]["registration_file"] == str(registration_path())
 
 
-def test_install_agent_without_engine_fails(tmp_path: Path):
+def test_install_agent_without_engine_asks_for_location(tmp_path: Path, capsys):
     rc = cli.main(["install-agent", "--framework", "generic"])
+    assert rc == 3
+    doc = json.loads(capsys.readouterr().out)
+    assert doc["status"] == "needs_data_dir"
+    assert doc["first_install"] is True
+    assert "Where should" in doc["ask_user"]
+    assert "--data-dir" in doc["then_run"]
+    assert discover() is None  # nothing chosen, nothing created
+
+
+def test_first_agent_install_creates_the_one_store(tmp_path: Path):
+    data_dir = tmp_path / "chosen-by-owner"
+    out = tmp_path / "desc.json"
+    rc = cli.main(
+        ["install-agent", "--framework", "generic", "--data-dir", str(data_dir),
+         "--write", str(out)]
+    )
+    assert rc == 0
+    assert discover() == data_dir
+    assert (data_dir / "config" / "synmory.json").exists()
+    engine = json.loads(out.read_text(encoding="utf-8"))["engine"]
+    assert engine["created"] is True and engine["discovered"] is False
+    assert engine["data_dir"] == str(data_dir)
+    assert "next_steps" in engine
+
+
+def test_later_agents_discover_the_same_store(tmp_path: Path):
+    data_dir = tmp_path / "chosen-by-owner"
+    assert cli.main(
+        ["install-agent", "--framework", "generic", "--data-dir", str(data_dir)]
+    ) == 0
+    out = tmp_path / "second.json"
+    assert cli.main(
+        ["install-agent", "--framework", "generic", "--agent-id", "agent:two",
+         "--write", str(out)]
+    ) == 0
+    engine = json.loads(out.read_text(encoding="utf-8"))["engine"]
+    assert engine["discovered"] is True and engine["created"] is False
+    assert engine["data_dir"] == str(data_dir)
+
+
+def test_later_agent_cannot_fork_a_second_store(tmp_path: Path):
+    data_dir = tmp_path / "chosen-by-owner"
+    assert cli.main(["install-engine", "--data-dir", str(data_dir)]) == 0
+    other = tmp_path / "elsewhere"
+    rc = cli.main(
+        ["install-agent", "--framework", "generic", "--data-dir", str(other)]
+    )
     assert rc == 2
+    assert not other.exists()
+    assert discover() == data_dir
+    # Passing the registered location itself is fine.
+    assert cli.main(
+        ["install-agent", "--framework", "generic", "--data-dir", str(data_dir)]
+    ) == 0
 
 
 def test_install_agent_registered_but_store_missing_fails(tmp_path: Path):

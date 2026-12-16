@@ -20,20 +20,32 @@ uvx --from "synmory @ git+https://github.com/NMBR5sgit/Synmory" synmory status
 ```
 
 - **Engine present** (a `data_dir` is reported) → skip to step 3.
-- **No engine** → step 2.
+- **No engine** → you are the first agent; step 2 applies.
 
-## 2. Engine install (only if none exists; human-guided)
+## 2. First install on this machine: ask the human where to store data
 
-The engine installer asks the human to choose the data directory; there is
-no default. Run it interactively (or ask the human to run it):
+Only the first agent ever asks this question. Run step 3's command. With no
+engine registered, it exits **3** and prints:
 
-```sh
-uvx --from "synmory @ git+https://github.com/NMBR5sgit/Synmory" synmory install-engine
+```json
+{ "status": "needs_data_dir", "ask_user": "...", "then_run": "synmory install-agent ... --data-dir \"<the user's answer>\"" }
 ```
 
-The guided install also offers the boot-start supervisor; it asks before
-registering and the OS prompt (UAC / sudo) is answered by the human.
-Re-run `synmory status` afterwards to confirm.
+1. Ask the human the `ask_user` question with your host's question tool. Use
+   an absolute path on a local fixed disk. **Never** pick a default or guess.
+2. Re-run with `--data-dir "<their answer>"`. That creates the store,
+   registers it machine-wide, and installs your adapter in one step. The
+   output's `engine.created` is `true`.
+3. Boot-start is separate and consent-gated (`engine.next_steps`): explain
+   the machine change, ask, and only on an explicit yes run
+   `synmory install-supervisor --yes`. The human answers UAC / sudo.
+
+A human can do the same interactively with `synmory install-engine`.
+
+**Every later agent** skips this step. It discovers the registered location,
+the same record the MCP server reads, so all agents share one store. A
+different `--data-dir` is refused. After restarting, call `memory_status`
+and confirm its `data_dir` matches `engine.data_dir`.
 
 ## 3. Install just your own adapter (non-interactive)
 
@@ -48,6 +60,15 @@ Framework labels: `opencode`, `hermes`, `claude`, `codex`, `kiro`, `cursor`,
 `gemini`, `windsurf`, `cline`, `zed`, `generic`. It prints your host's MCP
 descriptor plus a client-specific config hint (JSON fragment, TOML block, or
 management command) — apply the hint for your host, nothing else.
+
+The emitted command is portable (no machine paths, no pinned data directory;
+the store is discovered from the engine registration at serve time). The
+command also installs the Synmory skill into your host's user-level skills
+directory (`opencode`, `claude`, `gemini`, `cursor`, `codex`; elsewhere pass
+`--skills-dir`). `--framework opencode` additionally merges
+`mcp.servers.synmory` into `opencode.json`. Other settings are preserved and
+any changed file is backed up first; the printed `install` block reports what
+changed. Restart your host, then call `memory_status`.
 
 ### Host-native shortcuts (prefer these when they exist)
 

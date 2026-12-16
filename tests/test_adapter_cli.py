@@ -34,11 +34,14 @@ def test_common_server_block(framework: str, tmp_path: Path) -> None:
 
 def test_opencode_fragment_is_local_mcp(tmp_path: Path) -> None:
     doc = _descriptor("opencode", tmp_path / "data")
-    server = doc["client_hint"]["merge"]["mcp"]["synmory"]
+    # OpenCode V2 shape: mcp.servers.<name>; "enabled" is not a V2 field.
+    server = doc["client_hint"]["merge"]["mcp"]["servers"]["synmory"]
     assert server["type"] == "local"
     assert isinstance(server["command"], list)
-    assert server["enabled"] is True
-    assert doc["opencode"]["mcp"]["synmory"] == server
+    assert "enabled" not in server
+    assert "synmory" not in doc["client_hint"]["merge"]["mcp"]
+    assert doc["opencode"]["mcp"]["servers"]["synmory"] == server
+    assert doc["client_hint"]["skill_path"].endswith("skills/synmory/SKILL.md")
 
 
 def test_codex_toml_parses_to_expected_server(tmp_path: Path) -> None:

@@ -24,6 +24,9 @@ from synmory.identity import Actor, agent_actor, human_actor  # noqa: E402
 def _hermetic_engine_registration(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Isolate every test from a real machine-level engine registration record."""
     monkeypatch.setenv("SYNMORY_REGISTRATION_DIR", str(tmp_path / "engine-reg"))
+    # install-agent --framework opencode applies to $XDG_CONFIG_HOME/opencode;
+    # keep every test away from the real client config.
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg-config"))
     yield
 
 

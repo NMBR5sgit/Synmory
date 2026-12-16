@@ -58,7 +58,7 @@ root.
 
 | Framework | Config location | Configured | Connection/restart evidence |
 |---|---|---|---|
-| OpenCode | `~/.config/opencode/opencode.json` → `mcp.synmory` | yes | **post-reboot**: 9 tools live; `memory_status` returned `agent:opencode`, `ONLINE_READY`, new boot id |
+| OpenCode | `~/.config/opencode/opencode.json` → `mcp.servers.synmory` (+ `skills/synmory/SKILL.md`) | yes | **post-reboot**: 9 tools live; `memory_status` returned `agent:opencode`, `ONLINE_READY`, new boot id |
 | Hermes | `~/AppData/Local/hermes/config.yaml` → `mcp_servers.synmory` | yes | **post-reboot**: `hermes mcp test synmory` → Connected (1452 ms), 9 tools |
 | Claude Code | `~/.claude.json` (user scope) | yes | **post-reboot**: `claude mcp get synmory` → `Status: Connected` |
 | Codex | `~/.codex/config.toml` → `[mcp_servers.synmory]` | yes | TOML parses; `codex mcp list --json` shows `enabled: true`; **interactive session blocked: no Codex credits** |
@@ -75,7 +75,15 @@ is recorded in the operator's local acceptance log.
 python -m synmory install-agent --framework <label> --agent-id "agent:<label>"
 ```
 
-- **OpenCode / Kiro**: merge `client_hint.merge` into the JSON file at
+- **Every skill-capable host** (`opencode`, `claude`, `gemini`, `cursor`,
+  `codex`): the command also installs the Synmory skill into that host's
+  user-level skills directory. The emitted server command is portable (no
+  machine paths, no pinned data dir). Use `--no-apply` to only emit the
+  descriptor, `--skills-dir` to choose the destination. See `docs/install.md`.
+- **OpenCode**: additionally merges `mcp.servers.synmory` into
+  `opencode.json`, preserving other settings and backing up any file it
+  changes.
+- **Kiro**: merge `client_hint.merge` into the JSON file at
   `client_hint.config_path`.
 - **Codex**: append `client_hint.toml` to `~/.codex/config.toml`.
 - **Hermes / Claude**: run `client_hint.command`. Hermes prompts to enable

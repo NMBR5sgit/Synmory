@@ -140,12 +140,16 @@ def client_checks() -> dict[str, Any]:
     opencode_path = Path.home() / ".config" / "opencode" / "opencode.json"
     try:
         doc = json.loads(opencode_path.read_text(encoding="utf-8-sig"))
-        server = doc.get("mcp", {}).get("synmory", {})
+        mcp = doc.get("mcp", {})
+        # OpenCode V2 keeps servers under mcp.servers; fall back to the V1 shape.
+        server = mcp.get("servers", {}).get("synmory") or mcp.get("synmory") or {}
+        skill = opencode_path.parent / "skills" / "synmory" / "SKILL.md"
         checks["opencode"] = {
             "config": str(opencode_path),
             "present": bool(server),
             "agent": server.get("environment", {}).get("SYNMORY_AGENT_ID"),
-            "enabled": server.get("enabled"),
+            "enabled": bool(server) and not server.get("disabled", False),
+            "skill_present": skill.is_file(),
         }
     except Exception as exc:
         checks["opencode"] = {"config": str(opencode_path), "present": False, "error": str(exc)}

@@ -52,7 +52,7 @@ def test_server_block_common(framework: str, tmp_path: Path):
 def test_framework_fragment_shapes(tmp_path: Path):
     data = tmp_path / "data"
     opencode = _desc("opencode", data)
-    assert opencode["client_hint"]["merge"]["mcp"]["synmory"]["type"] == "local"
+    assert opencode["client_hint"]["merge"]["mcp"]["servers"]["synmory"]["type"] == "local"
 
     codex = _desc("codex", data)
     parsed = tomllib.loads(codex["client_hint"]["toml"])
