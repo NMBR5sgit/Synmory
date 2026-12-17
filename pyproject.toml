@@ -26,7 +26,7 @@ synmory = "synmory.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-synmory = ["skills/*/SKILL.md"]
+synmory = ["skills/*/SKILL.md", "opencode_plugin/*", "hooks/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

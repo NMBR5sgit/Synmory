@@ -1,0 +1,29 @@
+{
+  "description": "Synmory automatic memory: inject relevant memories on every prompt, store a session digest when the session ends.",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uvx --from \"synmory @ git+https://github.com/NMBR5sgit/Synmory\" synmory hook --host claude",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uvx --from \"synmory @ git+https://github.com/NMBR5sgit/Synmory\" synmory hook --host claude --mode retain",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

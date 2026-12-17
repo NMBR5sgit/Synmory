@@ -1,0 +1,32 @@
+{
+  "hooks": {
+    "BeforeAgent": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "name": "synmory-recall",
+            "type": "command",
+            "command": "uvx --from \"synmory @ git+https://github.com/NMBR5sgit/Synmory\" synmory hook --host gemini",
+            "timeout": 30000,
+            "description": "Inject relevant Synmory memories before the agent runs."
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "name": "synmory-retain",
+            "type": "command",
+            "command": "uvx --from \"synmory @ git+https://github.com/NMBR5sgit/Synmory\" synmory hook --host gemini --mode retain",
+            "timeout": 30000,
+            "description": "Store a session digest from the transcript."
+          }
+        ]
+      }
+    ]
+  }
+}

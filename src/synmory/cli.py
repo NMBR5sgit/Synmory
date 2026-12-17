@@ -538,11 +538,14 @@ def cmd_install_agent(args: argparse.Namespace) -> int:
         )
         print(f"warning: {descriptor['warning']}", file=sys.stderr)
     if args.framework in APPLY_FRAMEWORKS and not args.no_apply:
+        if args.retain_interval_minutes < 1:
+            raise SynmoryError("--retain-interval-minutes must be at least 1")
         descriptor["install"] = apply_agent(
             args.framework,
             descriptor,
             config_dir=Path(args.config_dir) if args.config_dir else None,
             skills_dir=Path(args.skills_dir) if args.skills_dir else None,
+            retain_interval_minutes=args.retain_interval_minutes,
         )
     _emit(descriptor)
     if args.write:
@@ -1523,8 +1526,15 @@ def build_parser() -> argparse.ArgumentParser:
     inst_agent.add_argument(
         "--no-apply",
         action="store_true",
-        help="only emit the descriptor; do not merge the MCP entry or "
-        "install the Synmory skill",
+        help="only emit the descriptor; do not merge the MCP entry, install "
+        "the skill/plugin, or wire the host's hooks",
+    )
+    inst_agent.add_argument(
+        "--retain-interval-minutes",
+        type=int,
+        default=30,
+        help="opencode: minutes between automatic retain flushes of the "
+        "automatic-memory plugin (default 30)",
     )
     inst_agent.add_argument(
         "--config-dir",

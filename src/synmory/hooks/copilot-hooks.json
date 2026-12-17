@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "hooks": {
+    "userPromptTransformed": [
+      {
+        "type": "command",
+        "command": "uvx --from \"synmory @ git+https://github.com/NMBR5sgit/Synmory\" synmory hook --host copilot",
+        "timeoutSec": 30
+      }
+    ],
+    "sessionStart": [
+      {
+        "type": "command",
+        "command": "uvx --from \"synmory @ git+https://github.com/NMBR5sgit/Synmory\" synmory hook --host copilot --mode retain",
+        "timeoutSec": 30
+      }
+    ]
+  }
+}

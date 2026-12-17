@@ -27,6 +27,10 @@ def _hermetic_engine_registration(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     # install-agent --framework opencode applies to $XDG_CONFIG_HOME/opencode;
     # keep every test away from the real client config.
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg-config"))
+    # The installer copies the OpenCode plugin under $XDG_DATA_HOME and the
+    # Hermes hook into the Hermes config; keep both away from the real ones.
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg-data"))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local-appdata"))
     yield
 
 

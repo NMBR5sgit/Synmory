@@ -1,0 +1,14 @@
+# Synmory automatic memory — Hermes fragment.
+#
+# Merge the `hooks.pre_llm_call` entry below into ~/.hermes/config.yaml
+# (Windows: %LOCALAPPDATA%\hermes\config.yaml). If a pre_llm_call list
+# already exists, append this entry to it; do not replace existing entries.
+#
+# Hermes fires pre_llm_call on every model call, so this injects the
+# relevant memories into the context of each call. The hook reads the
+# event JSON on stdin and answers with {"context": ...}.
+
+hooks:
+  pre_llm_call:
+    - command: 'uvx --from "synmory @ git+https://github.com/NMBR5sgit/Synmory" synmory hook --host hermes'
+      timeout: 30

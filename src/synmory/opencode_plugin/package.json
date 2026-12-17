@@ -1,0 +1,11 @@
+{
+  "name": "synmory-opencode-auto-memory",
+  "version": "1.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "dependencies": {
+    "@opencode/plugin": "latest"
+  }
+}

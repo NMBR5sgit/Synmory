@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "command": "uvx --from \"synmory @ git+https://github.com/NMBR5sgit/Synmory\" synmory hook --host cursor"
+      }
+    ],
+    "stop": [
+      {
+        "command": "uvx --from \"synmory @ git+https://github.com/NMBR5sgit/Synmory\" synmory hook --host cursor --mode retain"
+      }
+    ]
+  }
+}

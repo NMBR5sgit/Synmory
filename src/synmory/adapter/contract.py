@@ -23,6 +23,7 @@ ADAPTER_FRAMEWORKS = (
     "codex",
     "kiro",
     "cursor",
+    "copilot",
     "gemini",
     "windsurf",
     "cline",
@@ -37,6 +38,7 @@ CLIENT_CONFIG_PATHS = {
     "codex": "~/.codex/config.toml",
     "kiro": "~/.kiro/settings/mcp.json",
     "cursor": "~/.cursor/mcp.json",
+    "copilot": "client-specific (the VS Code Copilot hooks config)",
     "gemini": "~/.gemini/settings.json",
     "windsurf": (
         "~/.config/devin/mcp_config.json (Windows: "

@@ -92,8 +92,10 @@ def test_merge_preserves_unrelated_settings(engine: Path, tmp_path: Path):
     assert "SYNMORY_DATA_DIR" not in server["environment"]
     assert "enabled" not in server  # deprecated V1 field dropped
     assert "synmory" not in doc["mcp"]  # legacy V1 entry removed
-    backups = list(cfg_dir.glob("opencode.json.synmory-backup-*"))
-    assert len(backups) == 1
+    # One apply can back up opencode.json twice (MCP entry, then the plugin
+    # registration); the first backup holds the owner's original file.
+    backups = sorted(cfg_dir.glob("opencode.json.synmory-backup-*"))
+    assert len(backups) == 2
     assert json.loads(backups[0].read_text(encoding="utf-8")) == existing
 
 
@@ -172,16 +174,23 @@ def fake_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 @pytest.mark.parametrize(
-    ("framework", "parts"),
+    ("framework", "parts", "home_dirs", "hooks_action"),
     [
-        ("claude", (".claude", "skills")),
-        ("gemini", (".gemini", "skills")),
-        ("cursor", (".cursor", "skills")),
-        ("codex", (".agents", "skills")),
+        ("claude", (".claude", "skills"), [".claude"], "created"),
+        ("gemini", (".gemini", "skills"), [".gemini"], "bundled"),
+        ("cursor", (".cursor", "skills"), [".cursor"], "created"),
+        # Codex hooks live in their own ~/.codex directory next to ~/.agents.
+        ("codex", (".agents", "skills"), [".agents", ".codex"], "created"),
     ],
 )
 def test_skill_installs_for_other_hosts(
-    framework: str, parts: tuple[str, ...], engine: Path, fake_home: Path, tmp_path: Path
+    framework: str,
+    parts: tuple[str, ...],
+    home_dirs: list[str],
+    hooks_action: str,
+    engine: Path,
+    fake_home: Path,
+    tmp_path: Path,
 ):
     out = tmp_path / "desc.json"
     rc = cli.main(
@@ -192,9 +201,11 @@ def test_skill_installs_for_other_hosts(
     assert skill.read_bytes() == CANONICAL_SKILL.read_bytes()
     install = _load(out)["install"]
     assert install["skill"]["action"] == "created"
-    # MCP entry for these hosts stays a hint; nothing else is touched.
+    # MCP entry for these hosts stays a hint; hooks wiring is the only
+    # extra machine change (see tests/test_installer_hooks.py).
     assert install["config"]["action"] == "manual"
-    assert sorted(p.name for p in fake_home.iterdir()) == [parts[0]]
+    assert install["hooks"]["action"] == hooks_action
+    assert sorted(p.name for p in fake_home.iterdir()) == home_dirs
 
 
 def test_explicit_skills_dir_and_no_machine_paths_in_skill(engine: Path, tmp_path: Path):

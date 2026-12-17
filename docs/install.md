@@ -130,7 +130,7 @@ python -m synmory install-agent --framework claude --agent-id "agent:claude" --w
   the mismatch instead of creating one. `memory_status` reports the shared
   `data_dir` for agents to confirm after restarting.
 - `--framework` labels: `opencode`, `hermes`, `claude`, `codex`, `kiro`,
-  `cursor`, `gemini`, `windsurf`, `cline`, `zed`, `generic`.
+  `cursor`, `copilot`, `gemini`, `windsurf`, `cline`, `zed`, `generic`.
 - `--data-dir` remains available as an explicit override for edge cases.
 - **Portable by default.** The emitted server command holds no machine path
   and no data directory: `synmory serve` when `synmory` is on PATH, else
@@ -176,6 +176,26 @@ python -m synmory install-agent --framework claude --agent-id "agent:claude" --w
   - The emitted descriptor carries an `install` block with the
     `created`/`updated`/`unchanged`/`manual` action and the path of each
     file. Restart OpenCode afterwards.
+- **Automatic memory is wired too.** `install-agent` also applies the
+  per-host hook wiring (fragments shipped inside the package; see
+  [`hooks/`](../hooks/README.md)):
+
+  | Framework | What `install-agent` does |
+  |---|---|
+  | `opencode` | installs the automatic-memory plugin to `$XDG_DATA_HOME/synmory/opencode-plugin` and registers it in opencode.json's `plugins` array; `--retain-interval-minutes <n>` (default 30) sets the retain flush interval |
+  | `claude` | merges the recall/retain hooks into `~/.claude/settings.json` (`hooks` key) |
+  | `codex` | merges the hooks into `~/.codex/hooks.json`; then run `/hooks` in Codex and trust the Synmory entries |
+  | `cursor` | merges the hooks into `~/.cursor/hooks.json` |
+  | `hermes` | appends the `pre_llm_call` entry to `~/.hermes/config.yaml` (Windows: `%LOCALAPPDATA%\hermes\config.yaml`), preserving existing entries and comments |
+  | `gemini` | nothing to do: hooks ship inside the extension package |
+  | `kiro`, `copilot`, `windsurf` | reported `manual` with the ready-made `install.hooks.fragment` — place it where the client loads agent hooks |
+  | others | no hook fragment; MCP tools + skill only |
+
+  Hook merges replace Synmory-owned entries wholesale (so a re-install
+  refreshes them) and preserve every unrelated hook; changed files are backed
+  up first, exactly like the MCP entry above. All hook commands resolve
+  `synmory` through the portable launcher, so no wired config pins a machine
+  path.
 
 The emitted descriptor contains the exact server command, working directory,
 and environment, a client-specific `client_hint`, and an `engine` block
@@ -191,7 +211,13 @@ recording what discovery found:
     "merge": { "mcp": { "servers": { "synmory": { "...": "..." } } } },
     "skill_path": "~/.config/opencode/skills/synmory/SKILL.md"
   },
-  "install": { "applied": true, "config": { "action": "updated", "...": "..." }, "skill": { "action": "created", "...": "..." } },
+  "install": {
+    "applied": true,
+    "config": { "action": "updated", "...": "..." },
+    "skill": { "action": "created", "...": "..." },
+    "plugin": { "path": "...", "files": { "...": "..." }, "config": { "action": "updated" } },
+    "hooks": { "action": "not-applicable", "reason": "opencode uses the plugin" }
+  },
   "engine": {
     "discovered": true,
     "data_dir": "<data-dir>",

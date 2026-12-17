@@ -32,7 +32,15 @@ Hosts **without** a hook surface (Hermes aside, everything MCP-only such as
 generic clients, Zed, Cline) keep the MCP tools + skill — memory stays
 available, just not ambient.
 
-## Install (per host)
+## Install
+
+The one-command path is `synmory install-agent --framework <host>`: it merges
+the fragment into the host's verified hook config (backed up, idempotent,
+unrelated hooks preserved), installs the OpenCode plugin with your retain
+interval (`--retain-interval-minutes <n>`, default 30), and for
+`kiro`/`copilot`/`windsurf` — whose hook-config location is not verified —
+reports `manual` with the ready-made fragment inside the descriptor.
+`gemini` needs nothing: its hooks ship inside the extension package.
 
 All commands resolve `synmory` through the portable launcher
 (`uvx --from "synmory @ git+https://github.com/NMBR5sgit/Synmory"`). The
@@ -46,6 +54,8 @@ the package; hook timeouts on the very first prompt can otherwise expire):
 uvx --from "synmory @ git+https://github.com/NMBR5sgit/Synmory" synmory --version
 ```
 
+Manual fallback (by hand, or where `install-agent` reports `manual`):
+
 **Codex** — copy `hooks/codex-hooks.json` to `~/.codex/hooks.json` (or merge
 the `hooks` table into `~/.codex/config.toml`), then run `/hooks` in Codex and
 trust the two Synmory hooks.
@@ -56,11 +66,15 @@ trust the two Synmory hooks.
 
 **Cursor** — copy `hooks/cursor-hooks.json` to `~/.cursor/hooks.json`.
 
+**Claude Code** — `install-agent --framework claude` merges the hooks into
+`~/.claude/settings.json`; with the Claude Code plugin package installed the
+hooks already ship with it and nothing more is needed.
+
 **Devin / Windsurf, Kiro, Copilot** — place the matching fragment where the
 client loads agent hooks (their docs' hook-config location).
 
-**Claude Code / Gemini CLI** — nothing to do: the hooks ship inside the
-plugin/extension packages and activate when it is installed.
+**Gemini CLI** — nothing to do: the hooks ship inside the extension package
+and activate when it is installed.
 
 ## Honest limitations
 
