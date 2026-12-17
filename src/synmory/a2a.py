@@ -107,9 +107,9 @@ SKILLS: tuple[dict[str, Any], ...] = (
             "Report service and identity status without creating memory or "
             "scheduling work."
         ),
-        "tags": ["diagnostics", "status", "health"],
+        "tags": ["diagnostics", "status", "health", "shutdown"],
         "examples": ["Is the memory service healthy?"],
-        "tools": ("memory_status",),
+        "tools": ("memory_status", "synmory_shutdown"),
     },
 )
 

@@ -150,6 +150,7 @@ def test_mcp_stdio_round_trip(tmp_path: Path) -> None:
         "memory_search",
         "memory_status",
         "memory_traverse",
+        "synmory_shutdown",
     ]
     assert result["retained"]["ok"] is True
     assert result["retained"]["status"] == "stored"

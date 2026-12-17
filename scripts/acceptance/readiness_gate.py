@@ -342,6 +342,7 @@ def main(argv: list[str] | None = None) -> int:
             "memory_search",
             "memory_status",
             "memory_traverse",
+            "synmory_shutdown",
         ],
         "retain_refused": result["retain"].get("ok") is False,
         "retain_error_code": retain_error.get("code") == "service_not_ready",

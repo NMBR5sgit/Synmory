@@ -65,15 +65,15 @@ def test_agent_card_required_fields() -> None:
 
 
 def test_agent_card_skills_cover_every_mcp_tool_exactly_once() -> None:
-    """The A2A surface mirrors the MCP surface: each of the 13 canonical
-    tools is covered by exactly one skill (capability discovery, §13.3).
-    The tool list stays on the SKILLS source (not the card) — AgentSkill
-    has no "tools" field in the A2A v1.0.0 spec."""
+    """The A2A surface mirrors the MCP surface: every canonical tool in
+    EXPECTED_TOOLS is covered by exactly one skill (capability discovery,
+    §13.3). The tool list stays on the SKILLS source (not the card) —
+    AgentSkill has no "tools" field in the A2A v1.0.0 spec."""
     from synmory.a2a import SKILLS
 
     tools = [tool for skill in SKILLS for tool in skill["tools"]]
     assert sorted(set(tools)) == sorted(EXPECTED_TOOLS)
-    assert len(tools) == len(set(tools)) == 13
+    assert len(tools) == len(set(tools)) == len(EXPECTED_TOOLS)
     # the card carries the same four skills with the required fields only
     card = build_agent_card(base_url="http://127.0.0.1:8123")
     assert [s["id"] for s in card["skills"]] == [s["id"] for s in SKILLS]

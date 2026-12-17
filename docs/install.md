@@ -330,7 +330,8 @@ dumped at the user:
 resolved interpreter (works from a repo checkout **or** a `uvx` install),
 elevates via `Start-Process -Verb RunAs` — the UAC prompt is answered by the
 owner — registers the `Synmory Memory Host` task (SYSTEM, at startup,
-restart-on-failure), starts it immediately, and verifies the result. The
+restart-on-failure) **and** the `Synmory Watchdog A` task (the dual mutual
+watchdog pair, see below), starts both immediately, and verifies the result. The
 elevated child propagates its exit code and writes an `OK` / `FAIL: reason`
 marker file back to the parent, so a silent registration failure is reported
 as `elevation_failed` instead of passing as success (the parent may not be
@@ -430,6 +431,49 @@ launchctl load ~/Library/LaunchAgents/io.synmory.host.plist
 launchctl print gui/$(id -u)/io.synmory.host
 python -m synmory status
 ```
+
+## Dual mutual watchdogs and graceful shutdown
+
+Two lightweight watchdog processes keep the memory stack alive without a
+heavy supervisor dependency (stdlib only, ~3 s poll interval):
+
+| Process | Watches | Restarts |
+|---|---|---|
+| **Watchdog A** (`Synmory_Watchdog-A`) | Watchdog B + the managed MCP server (`synmory serve --managed`) | either |
+| **Watchdog B** (`Synmory_Watchdog-B`) | Watchdog A (the MCP server is A's job — two respawners would race) | Watchdog A |
+
+Both write a pidfile with a heartbeat under `<data-dir>\diagnostics\`
+(`watchdog-a.pid.json`, `watchdog-b.pid.json`, `mcp.pid.json`), back off
+exponentially (2 s → 60 s cap) when a restart keeps failing, and refuse to
+run twice for the same role. `synmory install-supervisor` registers Watchdog
+A as a boot-start scheduled task on Windows (SYSTEM, at startup,
+restart-on-failure); A spawns B and the MCP server, B restarts A.
+
+### Manual start / stop
+
+```powershell
+python -m synmory start   # clears a stale stop sentinel, launches both watchdogs
+python -m synmory stop    # race-free ordered shutdown (below)
+python -m synmory dual-watchdog --role a|b   # run one watchdog in the foreground
+```
+
+### Race-free shutdown (`stop.sentinel`)
+
+1. `synmory stop` writes `diagnostics\stop.sentinel` (epoch timestamp)
+   **before** signalling anything. Both watchdogs check it at the top of
+   every poll loop: present and younger than 60 s → respawn nothing, exit.
+2. Teardown is ordered **Watchdog A → Watchdog B → MCP server**: `stop`
+   waits for the watchdog pids to exit, then waits for the managed MCP
+   server, whose sentinel watcher flushes pending writes (outbox + WAL
+   checkpoint) before exiting. A hung process that ignores the sentinel is
+   force-killed only after its wait timeout.
+3. Once all three are gone, the sentinel is deleted. `synmory start` clears
+   any sentinel older than 60 s, so an interrupted stop never blocks a
+   future boot.
+
+The MCP server also exposes a `synmory_shutdown` tool: it writes the same
+sentinel, flushes, and exits cleanly — the watchdogs then power down
+automatically instead of respawning it.
 
 ## Upgrade
 

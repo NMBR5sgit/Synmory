@@ -3,9 +3,9 @@
 Server: `synmory` · Transport: stdio · SDK: `mcp 2.3.0` · MCP revision
 `2026-07-28`.
 
-The eventual logical surface is thirteen tools. **Nine are implemented in
-Phase 1.0.** The missing four are listed at the end and are not stubs that
-pretend to work.
+The logical surface is the canonical tool list (`EXPECTED_TOOLS` in
+`synmory.adapter.lifecycle`): thirteen `memory_*` tools plus
+`synmory_shutdown`. All are implemented.
 
 All tools return a JSON object. Success includes `"ok": true`. Failures
 include `"ok": false` and `"error": {"code", "message", "detail"}`. Error
@@ -105,6 +105,15 @@ and `count`.
 No arguments. Read-only. Returns `service` (state, ready, recovery, outbox,
 data dir), `core` (schema version, stats, integrity) and the caller
 `identity`. Never creates memory or schedules model work.
+
+### `synmory_shutdown`
+
+Optional `reason`. Graceful shutdown of the memory service: writes
+`stop.sentinel` in the runtime directory, flushes pending memory writes
+(outbox + WAL checkpoint), and exits cleanly. The dual mutual watchdogs see
+the sentinel and power down instead of respawning, so nothing races. Bring
+the stack back up with `synmory start`. Returns `{"ok": true, "sentinel":
+<path>}` before the process exits.
 
 ## Stable error codes
 

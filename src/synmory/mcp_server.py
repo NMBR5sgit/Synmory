@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 from typing import Any
 
 from mcp.server.auth.middleware.bearer_auth import AuthenticatedUser
@@ -478,6 +479,54 @@ def build_server(
                     "namespaces": sorted(eff_actor.namespaces),
                 },
             }
+        except SynmoryError as exc:
+            return _error(exc)
+        except Exception as exc:  # never leak an unstructured crash
+            return _internal(exc)
+
+    @srv.tool(structured_output=False)
+    def synmory_shutdown(
+        reason: str | None = None, ctx: Context | None = None
+    ) -> dict[str, Any]:
+        """Graceful shutdown of the memory service.
+
+        Writes ``stop.sentinel`` in the runtime directory, flushes pending
+        memory writes (outbox + WAL checkpoint), and exits cleanly. The dual
+        watchdogs see the sentinel and power down instead of respawning, so
+        nothing races. Use ``synmory start`` to bring the stack back up.
+        """
+        try:
+            root = service.core.root
+            if root is None:
+                return {
+                    "ok": False,
+                    "error": {
+                        "code": "no_data_dir",
+                        "message": "no resolved data directory; cannot write stop.sentinel",
+                        "detail": {},
+                    },
+                }
+            from .dual_watchdog import write_stop_sentinel
+
+            sentinel = write_stop_sentinel(root)
+            result = {
+                "ok": True,
+                "sentinel": str(sentinel),
+                "reason": reason,
+                "detail": "sentinel written; flushing pending writes and exiting",
+            }
+
+            def _flush_and_exit() -> None:
+                try:
+                    service.stop()
+                except Exception:  # noqa: BLE001 - best-effort flush
+                    pass
+                os._exit(0)
+
+            # Give the MCP layer a moment to deliver this result before the
+            # process goes away; the flush happens after delivery.
+            threading.Timer(0.5, _flush_and_exit).start()
+            return result
         except SynmoryError as exc:
             return _error(exc)
         except Exception as exc:  # never leak an unstructured crash

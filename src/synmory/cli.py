@@ -247,10 +247,73 @@ def cmd_serve(args: argparse.Namespace) -> int:
             "synmory: service is not ready; MCP readiness stays false",
             file=sys.stderr,
         )
+    if args.managed:
+        # Watchdog-managed mode: record the pidfile, then watch for
+        # stop.sentinel in a daemon thread. A fresh sentinel means
+        # `synmory stop` / the synmory_shutdown tool: flush pending writes
+        # (outbox + WAL checkpoint) and exit so the watchdogs power down
+        # instead of respawning this server.
+        import threading
+
+        from .dual_watchdog import (
+            MCP,
+            remove_pidfile,
+            stop_requested,
+            touch_pidfile_heartbeat,
+            write_pidfile,
+        )
+
+        write_pidfile(root, MCP)
+        shutdown_flag = threading.Event()
+
+        def _sentinel_watch() -> None:
+            while not shutdown_flag.wait(1.0):
+                touch_pidfile_heartbeat(root, MCP)
+                if stop_requested(root):
+                    try:
+                        service.stop()
+                    except Exception:  # noqa: BLE001 - flush best effort
+                        pass
+                    # os._exit skips finally blocks, so the pidfile goes here.
+                    remove_pidfile(root, MCP)
+                    os._exit(0)
+
+        threading.Thread(target=_sentinel_watch, daemon=True, name="synmory-shutdown").start()
     try:
         run_stdio(service)
     finally:
+        if args.managed:
+            shutdown_flag.set()
+            remove_pidfile(root, MCP)
         service.stop()
+    return 0
+
+
+def cmd_start(args: argparse.Namespace) -> int:
+    from .dual_watchdog import start_all
+
+    root = _data_dir(args)
+    result = start_all(root, poll_seconds=args.poll_seconds)
+    _emit(result)
+    return 0 if result["action"] in ("started",) else 1
+
+
+def cmd_stop(args: argparse.Namespace) -> int:
+    from .dual_watchdog import stop_all
+
+    root = _data_dir(args)
+    result = stop_all(root)
+    _emit(result)
+    return 0
+
+
+def cmd_dual_watchdog(args: argparse.Namespace) -> int:
+    from .dual_watchdog import WATCHDOG_A, WATCHDOG_B, run_watchdog
+
+    root = _data_dir(args)
+    role = WATCHDOG_A if args.role == "a" else WATCHDOG_B
+    result = run_watchdog(role, root, poll_seconds=args.poll_seconds)
+    _emit(result)
     return 0
 
 
@@ -1653,6 +1716,34 @@ def build_parser() -> argparse.ArgumentParser:
 
     serve = with_dir("serve", "run the local MCP server over stdio")
     serve.add_argument("--client-id", default="local-agent")
+    serve.add_argument(
+        "--managed",
+        action="store_true",
+        help="watchdog-managed mode: write mcp.pid.json and exit gracefully "
+        "when stop.sentinel appears (flushing pending writes first)",
+    )
+
+    start = with_dir(
+        "start",
+        "start the dual mutual watchdogs (A: MCP+B, B: A); clears a stale "
+        "stop.sentinel first",
+    )
+    start.add_argument("--poll-seconds", type=float, default=3.0)
+
+    with_dir(
+        "stop",
+        "race-free ordered shutdown: write stop.sentinel, wait for watchdog "
+        "A, watchdog B, then the managed MCP server (flushing writes), then "
+        "delete the sentinel",
+    )
+
+    dual = with_dir(
+        "dual-watchdog",
+        "run one half of the dual mutual watchdog pair in the foreground "
+        "(role a watches the MCP server and watchdog b; role b watches a)",
+    )
+    dual.add_argument("--role", choices=("a", "b"), required=True)
+    dual.add_argument("--poll-seconds", type=float, default=3.0)
 
     host = with_dir("host", "run the boot-start supervisor and heartbeat")
     host.add_argument("--client-id", default="local-agent")
@@ -2098,6 +2189,9 @@ _DISPATCH = {
     "hook": cmd_hook,
     "admin": cmd_admin,
     "serve": cmd_serve,
+    "start": cmd_start,
+    "stop": cmd_stop,
+    "dual-watchdog": cmd_dual_watchdog,
     "host": cmd_host,
     "demo": cmd_demo,
     "confirm": cmd_confirm,

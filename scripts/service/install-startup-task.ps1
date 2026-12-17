@@ -65,5 +65,14 @@ $settings = New-ScheduledTaskSettingsSet `
 Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger `
     -Principal $principal -Settings $settings -Force | Out-Null
 
-Write-Host "Registered startup task '$taskName' for $DataDir"
+# Dual mutual watchdog pair: Watchdog A runs in the foreground (restart on
+# failure); it spawns Watchdog B and the managed MCP server, and B restarts
+# A if it dies. A fresh stop.sentinel ends both without respawning.
+$watchdogTask = "Synmory Watchdog A"
+$watchdogArgument = "-m synmory dual-watchdog --role a --data-dir `"$DataDir`""
+$watchdogAction = New-ScheduledTaskAction -Execute $python -Argument $watchdogArgument -WorkingDirectory $Repo
+Register-ScheduledTask -TaskName $watchdogTask -Action $watchdogAction -Trigger $trigger `
+    -Principal $principal -Settings $settings -Force | Out-Null
+
+Write-Host "Registered startup tasks '$taskName' and '$watchdogTask' for $DataDir"
 Write-Host "Verification is still required: reboot, then run 'synmory status' and check diagnostics/host.json."

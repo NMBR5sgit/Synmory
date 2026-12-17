@@ -30,6 +30,7 @@ EXPECTED_TOOLS = (
     "memory_search",
     "memory_status",
     "memory_traverse",
+    "synmory_shutdown",
 )
 
 
